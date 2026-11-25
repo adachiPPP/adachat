@@ -1,34 +1,33 @@
 # adachi's chat :3c
 
-Discord-ish chat for adachip.dev.
+discord-ish chat for adachip.dev.
 
-- URL: https://chat.adachip.dev/
-- Login: Forgejo OAuth (https://git.adachip.dev/)
-- Service: `chat.service`
-- Binary: `~/chat/chat`
-- Source: `~/chat/src`
-- Config: `~/chat/config.json` (mode 600)
-- Database: `~/chat/data/chat.db` (mode 600)
-- Frontend: `~/chat/static`
+- url: https://chat.adachip.dev/
+- login: Forgejo OAuth (https://git.adachip.dev/)
+- service: `chat.service`
+- binary: `~/chat/chat`
+- source: `~/chat/src`
+- config: `~/chat/config.json` (mode 600)
+- database: `~/chat/data/chat.db` (mode 600)
+- frontend: `~/chat/static`
 
-## Features
+## features
 
 - Forgejo OAuth login (no separate chat password)
-- Friends, friend requests, and DMs
-- Servers with channels, invite codes, and member lists
-- Real-time WebSocket messages and typing indicators
-- Message history in SQLite
-- Blue / black / ash theme
+- friends, friend requests, and DMs
+- servers with channels, invite codes, and member lists
+- real-time WebSocket messages and typing indicators
+- message history in SQLite
 
-## Encryption
+## encryption
 
 - TLS in transit via Cloudflare
 - Message content is AES-256-GCM encrypted at rest in SQLite
-- This is **not** end-to-end encryption: the chat server decrypts messages to serve them
+- this is **not** end-to-end encryption: the chat server decrypts messages to serve them but im not a buh so i wont share any crap
 
-Keep `~/chat/config.json` backed up with the database. If the encryption key is lost or changed, old messages cannot be decrypted.
+keep `~/chat/config.json` backed up with the database. If the encryption key is lost or changed, old messages cannot be decrypted.
 
-## Commands
+## commands
 
 ```bash
 doas systemctl status chat

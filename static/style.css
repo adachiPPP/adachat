@@ -149,7 +149,6 @@ button { cursor: pointer; }
 }
 .side-item:hover, .channel:hover, .dm-row:hover { background: var(--bg-3); color: var(--text); }
 .side-item.active, .channel.active, .dm-row.active { background: var(--bg-4); color: var(--text); }
-.side-item.active { box-shadow: inset 3px 0 0 var(--blue); }
 .side-item svg, .channel svg { width: 17px; height: 17px; flex: none; opacity: .8; }
 .channel .hash { color: var(--ash-2); font-size: 17px; font-weight: 600; width: 18px; text-align: center; flex: none; }
 .channel.active .hash, .channel:hover .hash { color: var(--blue); }
@@ -268,7 +267,7 @@ button { cursor: pointer; }
 .clickable { cursor: pointer; }
 
 
-.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: linear-gradient(180deg, rgba(18, 24, 36, .35), transparent 240px); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
 .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .chat-header {
 	height: 58px;

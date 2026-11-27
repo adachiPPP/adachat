@@ -681,9 +681,6 @@
 			scroll.append(h('div', { class: 'sidebar-section' },
 				h('div', { class: 'sidebar-title' }, 'Direct Messages')
 			));
-			if (state.dms.length === 0) {
-				scroll.append(h('div', { class: 'sidebar-hint' }, 'No DMs yet. Add a friend and say hi.'));
-			}
 			for (const dm of state.dms) {
 				const active = state.active && state.active.conversationId === dm.conversation_id;
 				const row = h('button', {
@@ -1335,7 +1332,7 @@
 				}, icon('menu')),
 				h('div', { class: 'grow' },
 					h('h1', {}, 'Friends'),
-					h('p', {}, 'Your people, your DMs, your little corner of the internet.')
+					h('p', {}, 'your friends are all here')
 				)
 			),
 			h('div', { class: 'tabs' }, ...tabs.map(([id, label, count]) =>
@@ -1359,9 +1356,14 @@
 	function renderFriendList(onlineOnly) {
 		const list = state.friends.filter(f => !onlineOnly || isOnline(f.id));
 		if (list.length === 0) {
+			if (onlineOnly) {
+				return h('div', { class: 'empty' },
+					h('h3', {}, 'Nobody online'),
+					h('p', {}, 'Check back later, or go outside for a bit.')
+				);
+			}
 			return h('div', { class: 'empty' },
-				h('h3', {}, onlineOnly ? 'Nobody online' : 'No friends yet'),
-				h('p', {}, onlineOnly ? 'Check back later, or go outside for a bit.' : 'Use Add Friend to find people on adachi\'s git.')
+				h('h3', {}, 'go to "add friends" to send a friend req to someone!')
 			);
 		}
 		const wrap = h('div');

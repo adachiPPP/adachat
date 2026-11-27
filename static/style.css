@@ -673,8 +673,15 @@ button { cursor: pointer; }
 .pending-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pending-size { color: var(--ash-2); }
 .pending-file .icon-btn { width: 22px; height: 22px; }
-.hidden-file { display: none; }
-.attach-btn { width: 34px; height: 34px; flex: none; }
+.attach-input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+	pointer-events: none;
+}
+.attach-btn { position: relative; width: 34px; height: 34px; flex: none; cursor: pointer; }
+.attach-btn:focus-within { background: var(--bg-4); color: var(--text); }
 
 
 .context-menu {

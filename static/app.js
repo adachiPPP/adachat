@@ -25,6 +25,37 @@
 		smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>'
 	};
 
+	const notificationSound = new Audio('/static/notification.wav');
+	notificationSound.preload = 'auto';
+	notificationSound.volume = 0.65;
+	let notificationSoundReady = false;
+	let lastNotificationAt = 0;
+
+	function unlockNotificationSound() {
+		if (notificationSoundReady) return;
+		notificationSound.muted = true;
+		notificationSound.play().then(() => {
+			notificationSound.pause();
+			notificationSound.currentTime = 0;
+			notificationSound.muted = false;
+			notificationSoundReady = true;
+		}).catch(() => {
+			notificationSound.muted = false;
+		});
+	}
+
+	function playNotificationSound() {
+		if (state.myStatus === 'dnd') return;
+		const now = Date.now();
+		if (now - lastNotificationAt < 800) return;
+		lastNotificationAt = now;
+		notificationSound.currentTime = 0;
+		notificationSound.play().catch(() => {});
+	}
+
+	window.addEventListener('pointerdown', unlockNotificationSound);
+	window.addEventListener('keydown', unlockNotificationSound);
+
 	const state = {
 		booted: false,
 		me: null,
@@ -812,13 +843,12 @@
 			: null;
 		const pending = h('div', { class: 'pending-files', id: 'pending-files' });
 		renderPendingFiles(pending);
-		const fileInput = h('input', { type: 'file', multiple: true, class: 'hidden-file' });
-		const attach = isEditing ? null : h('button', {
+		const fileInput = h('input', { type: 'file', multiple: true, class: 'attach-input' });
+		const attach = isEditing ? null : h('label', {
 			class: 'icon-btn attach-btn',
-			type: 'button',
 			title: 'Upload files (50MB total, 5 max)',
-			onclick: () => fileInput.click()
-		}, icon('paperclip'));
+			'aria-label': 'Attach files'
+		}, fileInput, icon('paperclip'));
 		fileInput.addEventListener('change', () => {
 			addPendingFiles([...fileInput.files]);
 			fileInput.value = '';
@@ -827,7 +857,7 @@
 		const form = h('form', {
 			class: 'composer',
 			onsubmit: e => { e.preventDefault(); sendMessage(); }
-		}, fileInput, attach, ta, h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send')));
+		}, attach, ta, h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send')));
 		setTimeout(() => autoGrow(ta), 0);
 
 		return h('div', { class: 'chat' },
@@ -2562,6 +2592,11 @@
 		if (data.type === 'message') {
 			const msg = data.message;
 			if (!msg) return;
+			const mine = state.me && msg.sender && msg.sender.id === state.me.id;
+			const viewing = state.active && state.active.conversationId === msg.conversation_id;
+			if (!mine && (!viewing || document.hidden || !document.hasFocus())) {
+				playNotificationSound();
+			}
 			if (state.active && state.active.conversationId === msg.conversation_id) {
 				addMessage(msg);
 			} else {

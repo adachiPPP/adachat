@@ -136,6 +136,7 @@ type userSettings struct {
 type presenceEntry struct {
 	UserID int64  `json:"user_id"`
 	Status string `json:"status"`
+	Mobile bool   `json:"mobile"`
 }
 
 type apiSearchUser struct {
@@ -1093,7 +1094,7 @@ func (a *App) presenceEntries(ctx context.Context) []presenceEntry {
 		if status == "offline" {
 			continue
 		}
-		out = append(out, presenceEntry{UserID: id, Status: status})
+		out = append(out, presenceEntry{UserID: id, Status: status, Mobile: a.hub.hasMobile(id)})
 	}
 	return out
 }

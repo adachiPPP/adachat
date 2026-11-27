@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ type wsClient struct {
 	userID int64
 	conn   *websocket.Conn
 	send   chan []byte
+	mobile bool
 }
 
 type Hub struct {
@@ -59,6 +61,22 @@ func (h *Hub) hasUser(userID int64) bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return len(h.clients[userID]) > 0
+}
+
+func (h *Hub) hasMobile(userID int64) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for c := range h.clients[userID] {
+		if c.mobile {
+			return true
+		}
+	}
+	return false
+}
+
+func isMobileUA(ua string) bool {
+	ua = strings.ToLower(ua)
+	return strings.Contains(ua, "mobile") || strings.Contains(ua, "android") || strings.Contains(ua, "iphone")
 }
 
 func (h *Hub) onlineUsers() []int64 {
@@ -124,11 +142,14 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &wsClient{userID: u.ID, conn: conn, send: make(chan []byte, 256)}
-	first := a.hub.add(c)
-	if first {
-		a.broadcastPresenceState(u.ID)
+	c := &wsClient{
+		userID: u.ID,
+		conn:   conn,
+		send:   make(chan []byte, 256),
+		mobile: isMobileUA(r.UserAgent()),
 	}
+	_ = a.hub.add(c)
+	a.broadcastPresenceState(u.ID)
 	go a.writePump(c)
 	a.readPump(c, u)
 }
@@ -161,11 +182,9 @@ func (a *App) writePump(c *wsClient) {
 
 func (a *App) readPump(c *wsClient, u *apiUser) {
 	defer func() {
-		last := a.hub.remove(c)
+		a.hub.remove(c)
 		c.conn.Close()
-		if last {
-			a.broadcastPresenceState(u.ID)
-		}
+		a.broadcastPresenceState(u.ID)
 	}()
 	c.conn.SetReadLimit(8192)
 	c.conn.SetReadDeadline(time.Now().Add(90 * time.Second))
@@ -220,6 +239,7 @@ func (a *App) broadcastPresenceState(userID int64) {
 		"user_id": userID,
 		"online":  online,
 		"status":  status,
+		"mobile":  a.hub.hasMobile(userID),
 	})
 	a.hub.broadcastAll(payload)
 }

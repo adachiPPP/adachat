@@ -22,7 +22,8 @@
 		paperclip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 1 1 5.7 5.7l-9.2 9.2a2 2 0 1 1-2.8-2.8l8.5-8.5"/></svg>',
 		pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M5 17h14l-2-5V4H7v8l-2 5Z"/></svg>',
 		reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v4"/><path d="m9 21-6-6 6-6"/><path d="M21 21v-2a4 4 0 0 0-4-4H3"/></svg>',
-		smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>'
+		smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>',
+		phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>'
 	};
 
 	const notificationSound = new Audio('/static/notification.wav');
@@ -64,6 +65,7 @@
 		requests: [],
 		dms: [],
 		presence: new Map(),
+		mobile: new Set(),
 		myStatus: 'online',
 		mySettings: { text_size: 14, theme_a: '#2563eb', theme_b: '#0b1220', nameplate: '', auto_purge: false },
 		pendingFiles: [],
@@ -510,6 +512,7 @@
 		state.requests = data.requests || [];
 		state.dms = data.dms || [];
 		state.presence = new Map((data.presence || []).map(p => [p.user_id, p.status]));
+		state.mobile = new Set((data.presence || []).filter(p => p.mobile).map(p => p.user_id));
 		state.myStatus = data.my_status || 'online';
 		state.mySettings = data.my_settings || { text_size: 14, theme_a: '#2563eb', theme_b: '#0b1220', nameplate: '', auto_purge: false };
 		if (state.mySettings.nameplate) state.me.nameplate = state.mySettings.nameplate;
@@ -1052,12 +1055,27 @@
 		const authorColor = nameColor(msg.sender, roleColor);
 		if (authorColor) author.style.color = authorColor;
 		author.addEventListener('click', () => openProfile(msg.sender.id, state.active?.serverId));
+		const badgeColor = (member && member.role_color) || '#8d99ad';
+		const roleBadge = member && member.role_name
+			? h('span', {
+				class: 'msg-role',
+				style: `color:${badgeColor};border-color:${badgeColor}55;background:${badgeColor}14`
+			}, member.role_name)
+			: null;
+		const mobile = h('span', {
+			class: 'msg-mobile' + (state.mobile.has(msg.sender.id) ? '' : ' hidden'),
+			title: 'On mobile',
+			dataset: { userMobile: String(msg.sender.id) }
+		}, icon('phone'));
 		const head = h('div', { class: 'msg-head' },
 			author,
+			roleBadge,
+			mobile,
 			h('span', { class: 'msg-time' }, formatTime(msg.created_at) + (msg.edited_at ? ' (edited)' : '')),
 			msg.pinned ? h('span', { class: 'pinned-mark', title: 'Pinned message' }, icon('pin')) : null
 		);
 		const text = h('div', { class: 'msg-text' });
+		if (member && member.role_color) text.style.color = member.role_color;
 		renderMarkdown(text, msg.content || '');
 		const reply = msg.reply_to
 			? h('div', { class: 'reply-preview', onclick: () => scrollToMessage(msg.reply_to.id) },
@@ -2659,8 +2677,14 @@
 		}
 		if (data.type === 'presence') {
 			const status = data.status || (data.online ? 'online' : 'offline');
-			if (data.online && status !== 'offline') state.presence.set(data.user_id, status);
-			else state.presence.delete(data.user_id);
+			if (data.online && status !== 'offline') {
+				state.presence.set(data.user_id, status);
+				if (data.mobile) state.mobile.add(data.user_id);
+				else state.mobile.delete(data.user_id);
+			} else {
+				state.presence.delete(data.user_id);
+				state.mobile.delete(data.user_id);
+			}
 			updatePresenceDom();
 			return;
 		}
@@ -2688,6 +2712,9 @@
 		});
 		document.querySelectorAll('[data-friend-status]').forEach(el => {
 			el.textContent = statusLabel(statusFor(Number(el.dataset.friendStatus)));
+		});
+		document.querySelectorAll('[data-user-mobile]').forEach(el => {
+			el.classList.toggle('hidden', !state.mobile.has(Number(el.dataset.userMobile)));
 		});
 		renderMembers();
 		if (state.active && state.active.kind === 'dm' && state.active.user) {

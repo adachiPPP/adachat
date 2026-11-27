@@ -58,7 +58,7 @@
 		joiningInvite: false
 	};
 
-	
+
 
 	function h(tag, props, ...children) {
 		const el = document.createElement(tag);
@@ -425,7 +425,7 @@
 		return data;
 	}
 
-	
+
 
 	function renderLogin() {
 		state.booted = false;
@@ -435,16 +435,24 @@
 			state.ws = null;
 		}
 		root.replaceChildren();
-		const card = h('div', { class: 'login-card' },
-			h('div', { class: 'login-logo' }, h('img', { src: '/favicon.svg', alt: '' })),
-			h('h1', { class: 'login-title' }, "adachi's chat"),
-			h('p', { class: 'login-sub' }, 'A cozy little place to talk. Sign in with your Forgejo account and come hang out.'),
-			h('a', { class: 'btn primary', href: '/auth/login' }, 'Sign it with adachigit')
+		const head = h('div', { class: 'login-head' },
+			h('div', { class: 'login-brand' },
+				h('img', { class: 'login-mark', src: '/favicon.svg', alt: '' }),
+				h('span', {}, 'adachat')
+			)
 		);
-		root.append(h('div', { class: 'login' }, card));
+		const panel = h('div', { class: 'login-panel' },
+			h('h1', { class: 'login-title' }, 'this is my chatting platform!'),
+			h('p', { class: 'login-sub' }, 'you are welcomed here :3'),
+			h('a', { class: 'login-action', href: '/auth/login' },
+				h('span', {}, 'sign in with adachigit'),
+				h('span', { class: 'login-arrow', 'aria-hidden': 'true' }, '→')
+			)
+		);
+		root.append(h('div', { class: 'login' }, head, h('div', { class: 'login-main' }, panel)));
 	}
 
-	
+
 
 	async function boot() {
 		try {
@@ -528,7 +536,7 @@
 		return findServer(state.active.serverId);
 	}
 
-	
+
 
 	function renderApp() {
 		root.replaceChildren();
@@ -703,7 +711,7 @@
 		}
 	}
 
-	
+
 
 	function buildChat() {
 		const active = state.active;
@@ -1260,7 +1268,7 @@
 		} catch {}
 	}
 
-	
+
 
 	function buildFriends() {
 		const pending = state.requests.length;
@@ -1489,7 +1497,7 @@
 		}
 	}
 
-	
+
 
 	function openServer(server) {
 		const ch = server.channels.find(c => c.name === 'general') || server.channels[0];
@@ -1516,7 +1524,7 @@
 		renderApp();
 	}
 
-	
+
 
 	function renderMembers() {
 		const el = document.getElementById('members');
@@ -1559,7 +1567,7 @@
 		return row;
 	}
 
-	
+
 
 	function showModal({ title, subtitle, body, actions }) {
 		const overlay = h('div', { class: 'modal-overlay' });
@@ -2518,7 +2526,7 @@
 		});
 	}
 
-	
+
 
 	function connectWS() {
 		if (state.ws) return;
@@ -2653,7 +2661,7 @@
 		}
 	}
 
-	
+
 
 	function parseHash() {
 		const hash = location.hash || '#/friends';
@@ -2720,7 +2728,7 @@
 		}
 	}
 
-	
+
 
 	window.addEventListener('hashchange', () => { handleRoute(); });
 	window.addEventListener('popstate', () => { handleRoute(); });

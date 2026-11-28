@@ -1024,7 +1024,7 @@
 		closeContextMenus();
 		document.querySelectorAll('.emoji-picker').forEach(x => x.remove());
 		const picker = h('div', { class: 'emoji-picker' });
-		const emojis = ['👍', '❤️', '😂', '🎉', '😢', '😮', '🔥', '👀'];
+		const emojis = ['❤️', '🎉', '😢', '😮', '🔥', '👀', '✅', '❌', ':3' ];
 		for (const emoji of emojis) {
 			const btn = h('button', { class: 'emoji-choice', type: 'button' }, emoji);
 			btn.addEventListener('click', () => {
@@ -2145,7 +2145,7 @@
 	function scrollToMessage(id) {
 		const el = document.querySelector(`.msg[data-id="${id}"]`);
 		if (!el) {
-			toast('That message is not loaded');
+			toast('that message is not loaded');
 			return;
 		}
 		el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2157,21 +2157,21 @@
 		const ta = h('textarea', { class: 'input', rows: '5', maxlength: '4000' });
 		ta.value = msg.content;
 		const m = showModal({
-			title: 'Edit Message',
+			title: 'edit Message',
 			body: h('div', { class: 'field' }, ta),
 			actions: [
-				{ label: 'Cancel', onClick: () => m.close() },
+				{ label: 'cancel', onClick: () => m.close() },
 				{
-					label: 'Save', class: 'primary', onClick: async () => {
+					label: 'save', class: 'primary', onClick: async () => {
 						const content = ta.value.trim();
 						if (!content) {
-							toast('Message cannot be empty');
+							toast('message cannot be empty');
 							return;
 						}
 						try {
 							const res = await api('/api/messages/' + msg.id, { method: 'PATCH', body: { content } });
 							applyEditedMessage(res.message);
-							toast('Message edited', 'ok');
+							toast('message edited', 'ok');
 							m.close();
 						} catch (err) {
 							toast(err.message);
@@ -2185,9 +2185,9 @@
 
 	function confirmDeleteMessage(msg) {
 		const m = showModal({
-			title: 'Delete Message',
-			subtitle: 'This cannot be undone.',
-			body: h('div', { class: 'modal-sub' }, 'Delete this message?'),
+			title: 'delete Message',
+			subtitle: 'this cannot be undone.',
+			body: h('div', { class: 'modal-sub' }, 'delete this message?'),
 			actions: [
 				{ label: 'Cancel', onClick: () => m.close() },
 				{
@@ -2195,7 +2195,7 @@
 						try {
 							await api('/api/messages/' + msg.id, { method: 'DELETE' });
 							removeMessage(msg.id);
-							toast('Message deleted', 'ok');
+							toast('message deleted', 'ok');
 							m.close();
 						} catch (err) {
 							toast(err.message);
@@ -2285,20 +2285,20 @@
 			nameInput,
 			h('div', { class: 'modal-actions', style: 'justify-content:flex-start;margin-top:10px' }, createBtn),
 			h('div', { class: 'modal-section' },
-				h('label', {}, 'Join with an invite code'),
+				h('label', {}, 'join with an invite code!'),
 				codeInput,
 				h('div', { class: 'modal-actions', style: 'justify-content:flex-start;margin-top:10px' }, joinBtn)
 			)
 		);
 		const m = showModal({
-			title: 'Add a server',
-			subtitle: 'Make your own place, or join one with a code.',
+			title: 'add a server',
+			subtitle: 'make your own place, or join one with a code.',
 			body,
 			actions: [{ label: 'Cancel', onClick: () => m.close() }]
 		});
 		createBtn.addEventListener('click', async () => {
 			const name = nameInput.value.trim();
-			if (name.length < 2) { toast('Server name is too short'); return; }
+			if (name.length < 2) { toast('server name is too short'); return; }
 			createBtn.disabled = true;
 			try {
 				const res = await api('/api/servers', { method: 'POST', body: { name } });
@@ -2313,7 +2313,7 @@
 		});
 		joinBtn.addEventListener('click', async () => {
 			const code = codeInput.value.trim().toUpperCase();
-			if (!code) { toast('Enter an invite code'); return; }
+			if (!code) { toast('enter an invite code'); return; }
 			joinBtn.disabled = true;
 			try {
 				const res = await api('/api/invites/' + encodeURIComponent(code), { method: 'POST' });
@@ -2333,15 +2333,15 @@
 	function channelModal(server) {
 		const input = h('input', { class: 'input', placeholder: 'new-channel', maxlength: '40' });
 		const m = showModal({
-			title: 'Create a channel',
-			subtitle: 'Channels are where conversations happen.',
+			title: 'create a channel',
+			subtitle: 'channels are where conversations happen.',
 			body: h('div', { class: 'field' }, h('label', {}, 'Channel name'), input),
 			actions: [
 				{ label: 'Cancel', onClick: () => m.close() },
 				{
 					label: 'Create', class: 'primary', onClick: async () => {
 						const name = input.value.trim();
-						if (!name) { toast('Enter a channel name'); return; }
+						if (!name) { toast('enter a pretty channel name'); return; }
 						try {
 							const res = await api(`/api/servers/${server.id}/channels`, { method: 'POST', body: { name } });
 							m.close();
@@ -2374,11 +2374,11 @@
 				: h('span', { class: 'server-initial' }, initials(s.name))
 		);
 		const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
-		const uploadBtn = h('button', { class: 'btn small' }, 'Upload icon');
+		const uploadBtn = h('button', { class: 'btn small' }, 'upload icon');
 		const removeBtn = h('button', { class: 'btn ghost small' }, 'Remove');
 		uploadBtn.addEventListener('click', async () => {
 			if (!fileInput.files || !fileInput.files[0]) {
-				toast('Choose an image first');
+				toast('choose an image first');
 				return;
 			}
 			uploadBtn.disabled = true;
@@ -2410,22 +2410,22 @@
 
 		const rolesBody = h('div', { class: 'settings-list' });
 		if (!s.roles || s.roles.length === 0) {
-			rolesBody.append(h('div', { class: 'sidebar-hint' }, 'No roles yet. Make one below.'));
+			rolesBody.append(h('div', { class: 'sidebar-hint' }, 'no roles yet, make one below.'));
 		} else {
 			for (const role of s.roles) {
-				const del = h('button', { class: 'icon-btn', title: 'Delete role' }, icon('trash'));
+				const del = h('button', { class: 'icon-btn', title: 'delete role' }, icon('trash'));
 				del.addEventListener('click', () => {
 					const dm = showModal({
 						title: 'Delete Role',
 						subtitle: role.name,
-						body: h('p', { class: 'modal-sub' }, 'Members with this role will lose it.'),
+						body: h('p', { class: 'modal-sub' }, 'members with this role will lose it.'),
 						actions: [
 							{ label: 'Cancel', onClick: () => dm.close() },
 							{
 								label: 'Delete', class: 'danger', onClick: async () => {
 									try {
 										await api(`/api/servers/${s.id}/roles/${role.id}`, { method: 'DELETE' });
-										toast('Role deleted', 'ok');
+										toast('role deleted', 'ok');
 										dm.close();
 										m.close();
 										await refreshBootstrap();
@@ -2451,7 +2451,7 @@
 		const addRole = h('button', { class: 'btn primary small' }, 'Add role');
 		addRole.addEventListener('click', async () => {
 			const name = roleName.value.trim();
-			if (!name) { toast('Enter a role name'); return; }
+			if (!name) { toast('enter a role name'); return; }
 			addRole.disabled = true;
 			try {
 				await api(`/api/servers/${s.id}/roles`, { method: 'POST', body: { name, color: roleColor.value } });

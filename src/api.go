@@ -34,6 +34,19 @@ type apiRole struct {
 	Color string `json:"color"`
 }
 
+type apiEmoji struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+type apiSticker struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	URL         string `json:"url"`
+	ContentType string `json:"content_type"`
+}
+
 type apiMember struct {
 	apiUser
 	Role      string `json:"role"`
@@ -47,6 +60,7 @@ type apiChannel struct {
 	ConversationID int64  `json:"conversation_id"`
 	Name           string `json:"name"`
 	Topic          string `json:"topic"`
+	Kind           string `json:"kind"`
 }
 
 type apiServer struct {
@@ -59,6 +73,8 @@ type apiServer struct {
 	Channels   []apiChannel `json:"channels"`
 	Members    []apiMember  `json:"members"`
 	Roles      []apiRole    `json:"roles"`
+	Emojis     []apiEmoji   `json:"emojis"`
+	Stickers   []apiSticker `json:"stickers"`
 }
 
 type apiFriend struct {
@@ -121,6 +137,7 @@ type apiProfile struct {
 	ThemeA     string   `json:"theme_a"`
 	ThemeB     string   `json:"theme_b"`
 	Status     string   `json:"status"`
+	AuthSource string   `json:"auth_source,omitempty"`
 	ServerRole string   `json:"server_role,omitempty"`
 	CustomRole *apiRole `json:"custom_role,omitempty"`
 }
@@ -231,9 +248,9 @@ func (a *App) loadProfile(ctx context.Context, userID int64) (*apiProfile, error
 	var p apiProfile
 	var customBanner string
 	err := a.db.QueryRowContext(ctx, `
-		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner
+		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner, auth_source
 		FROM users WHERE id = ?`, userID).
-		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner)
+		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner, &p.AuthSource)
 	if err != nil {
 		return nil, err
 	}
@@ -297,10 +314,17 @@ func (a *App) handlePatchMe(w http.ResponseWriter, r *http.Request, me *apiUser)
 			jsonErr(w, http.StatusBadRequest, "display name must be 1-50 characters")
 			return
 		}
-		if err := a.updateForgejoFullName(r.Context(), me.Username, display); err != nil {
-			log.Printf("sync forgejo full name: %v", err)
-			jsonErr(w, http.StatusBadGateway, "could not update your Forgejo display name")
+		var authSource string
+		if err := a.db.QueryRowContext(r.Context(), `SELECT auth_source FROM users WHERE id = ?`, me.ID).Scan(&authSource); err != nil {
+			jsonErr(w, http.StatusInternalServerError, "could not load account")
 			return
+		}
+		if authSource != "local" {
+			if err := a.updateForgejoFullName(r.Context(), me.Username, display); err != nil {
+				log.Printf("sync forgejo full name: %v", err)
+				jsonErr(w, http.StatusBadGateway, "could not update your Forgejo display name")
+				return
+			}
 		}
 		if _, err := a.db.ExecContext(r.Context(), `UPDATE users SET display_name = ? WHERE id = ?`, display, me.ID); err != nil {
 			jsonErr(w, http.StatusInternalServerError, "could not save display name")
@@ -957,6 +981,8 @@ func (a *App) handleBootstrap(w http.ResponseWriter, r *http.Request, me *apiUse
 			Channels:   a.serverChannels(ctx, sr.id),
 			Members:    a.serverMembers(ctx, sr.id),
 			Roles:      a.serverRoles(ctx, sr.id),
+			Emojis:     a.serverEmojis(ctx, sr.id),
+			Stickers:   a.serverStickers(ctx, sr.id),
 		}
 		if sr.icon != "" {
 			s.IconURL = fmt.Sprintf("/api/servers/%d/icon", sr.id)
@@ -1102,11 +1128,11 @@ func (a *App) presenceEntries(ctx context.Context) []presenceEntry {
 func (a *App) serverChannels(ctx context.Context, serverID int64) []apiChannel {
 	out := make([]apiChannel, 0)
 	rows, err := a.db.QueryContext(ctx, `
-		SELECT c.id, conv.id, c.name, c.topic
+		SELECT c.id, conv.id, c.name, c.topic, c.kind
 		FROM channels c
 		JOIN conversations conv ON conv.channel_id = c.id AND conv.kind = 'channel'
 		WHERE c.server_id = ?
-		ORDER BY c.position, c.id`, serverID)
+		ORDER BY c.kind, c.position, c.id`, serverID)
 	if err != nil {
 		log.Printf("server channels: %v", err)
 		return out
@@ -1114,7 +1140,7 @@ func (a *App) serverChannels(ctx context.Context, serverID int64) []apiChannel {
 	defer rows.Close()
 	for rows.Next() {
 		var c apiChannel
-		if err := rows.Scan(&c.ID, &c.ConversationID, &c.Name, &c.Topic); err != nil {
+		if err := rows.Scan(&c.ID, &c.ConversationID, &c.Name, &c.Topic, &c.Kind); err != nil {
 			log.Printf("server channels scan: %v", err)
 			return out
 		}
@@ -1595,9 +1621,18 @@ func (a *App) handleCreateChannel(w http.ResponseWriter, r *http.Request, me *ap
 	}
 	var in struct {
 		Name string `json:"name"`
+		Kind string `json:"kind"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		jsonErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	kind := strings.TrimSpace(in.Kind)
+	if kind == "" {
+		kind = "text"
+	}
+	if kind != "text" && kind != "voice" {
+		jsonErr(w, http.StatusBadRequest, "invalid channel kind")
 		return
 	}
 	name := normalizeChannelName(in.Name)
@@ -1615,8 +1650,8 @@ func (a *App) handleCreateChannel(w http.ResponseWriter, r *http.Request, me *ap
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(r.Context(), `
-		INSERT INTO channels(server_id, name, topic, position, created_at) VALUES(?, ?, '', 0, ?)`,
-		serverID, name, now)
+		INSERT INTO channels(server_id, name, topic, position, kind, created_at) VALUES(?, ?, '', 0, ?, ?)`,
+		serverID, name, kind, now)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "could not create channel")
 		return
@@ -1634,7 +1669,7 @@ func (a *App) handleCreateChannel(w http.ResponseWriter, r *http.Request, me *ap
 		jsonErr(w, http.StatusInternalServerError, "could not create channel")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"channel_id": channelID, "conversation_id": convID, "name": name})
+	writeJSON(w, http.StatusOK, map[string]any{"channel_id": channelID, "conversation_id": convID, "name": name, "kind": kind})
 }
 
 func (a *App) handleJoinInvite(w http.ResponseWriter, r *http.Request, me *apiUser) {

@@ -38,6 +38,8 @@ func initSchema(db *sql.DB) error {
 			custom_banner TEXT NOT NULL DEFAULT '',
 			bio TEXT NOT NULL DEFAULT '',
 			banner TEXT NOT NULL DEFAULT '',
+			password_hash TEXT NOT NULL DEFAULT '',
+			auth_source TEXT NOT NULL DEFAULT 'forgejo',
 			status TEXT NOT NULL DEFAULT 'online',
 			text_size INTEGER NOT NULL DEFAULT 14,
 			theme_a TEXT NOT NULL DEFAULT '#2563eb',
@@ -81,6 +83,7 @@ func initSchema(db *sql.DB) error {
 			name TEXT NOT NULL,
 			topic TEXT NOT NULL DEFAULT '',
 			position INTEGER NOT NULL DEFAULT 0,
+			kind TEXT NOT NULL DEFAULT 'text',
 			created_at INTEGER NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS conversations (
@@ -140,6 +143,24 @@ func initSchema(db *sql.DB) error {
 			role_id INTEGER NOT NULL REFERENCES server_roles(id) ON DELETE CASCADE,
 			PRIMARY KEY (server_id, user_id)
 		)`,
+		`CREATE TABLE IF NOT EXISTS server_emojis (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+			name TEXT NOT NULL COLLATE NOCASE,
+			stored_name TEXT NOT NULL,
+			content_type TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			UNIQUE(server_id, name)
+		)`,
+		`CREATE TABLE IF NOT EXISTS server_stickers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+			name TEXT NOT NULL COLLATE NOCASE,
+			stored_name TEXT NOT NULL,
+			content_type TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			UNIQUE(server_id, name)
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_id, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_member_roles_role ON member_roles(role_id)`,
@@ -163,7 +184,10 @@ func initSchema(db *sql.DB) error {
 		{"users", "theme_b", "theme_b TEXT NOT NULL DEFAULT '#0b1220'"},
 		{"users", "nameplate", "nameplate TEXT NOT NULL DEFAULT ''"},
 		{"users", "auto_purge", "auto_purge INTEGER NOT NULL DEFAULT 0"},
+		{"users", "password_hash", "password_hash TEXT NOT NULL DEFAULT ''"},
+		{"users", "auth_source", "auth_source TEXT NOT NULL DEFAULT 'forgejo'"},
 		{"servers", "icon", "icon TEXT NOT NULL DEFAULT ''"},
+		{"channels", "kind", "kind TEXT NOT NULL DEFAULT 'text'"},
 		{"messages", "edited_at", "edited_at INTEGER NOT NULL DEFAULT 0"},
 		{"messages", "pinned", "pinned INTEGER NOT NULL DEFAULT 0"},
 		{"messages", "pinned_at", "pinned_at INTEGER NOT NULL DEFAULT 0"},

@@ -2,16 +2,22 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/oauth2"
 )
 
@@ -20,6 +26,154 @@ const (
 	oauthStateCookie  = "chat_oauth_state"
 	sessionDuration   = 30 * 24 * time.Hour
 )
+
+var localUsernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{2,32}$`)
+
+func localForgejoID() int64 {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return -time.Now().UnixNano()
+	}
+	n := int64(binary.LittleEndian.Uint64(b[:]) & 0x7fffffffffffffff)
+	if n == 0 {
+		n = 1
+	}
+	return -n
+}
+
+func clientKey(r *http.Request) int64 {
+	host := r.RemoteAddr
+	if forwarded := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); forwarded != "" {
+		host = forwarded
+	} else if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		host = h
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(host))
+	return int64(h.Sum64())
+}
+
+func (a *App) setSessionCookie(w http.ResponseWriter, uid int64) {
+	exp := time.Now().Add(sessionDuration).Unix()
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    signSession(a.sessionKey, uid, exp),
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   a.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Unix(exp, 0),
+		MaxAge:   int(sessionDuration.Seconds()),
+	})
+}
+
+func (a *App) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if !csrfOK(r) {
+		jsonErr(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	if !a.registerLimiter.allow(clientKey(r), 0.05, 5) {
+		jsonErr(w, http.StatusTooManyRequests, "slow down, meow")
+		return
+	}
+	var in struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		jsonErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	username := strings.TrimSpace(in.Username)
+	if !localUsernamePattern.MatchString(username) {
+		jsonErr(w, http.StatusBadRequest, "username must be 2-32 letters, numbers, _ or -")
+		return
+	}
+	if len(in.Password) < 8 || len(in.Password) > 72 {
+		jsonErr(w, http.StatusBadRequest, "password must be 8-72 characters")
+		return
+	}
+	var existing int64
+	err := a.db.QueryRowContext(r.Context(), `SELECT id FROM users WHERE username = ? COLLATE NOCASE`, username).Scan(&existing)
+	if err == nil {
+		jsonErr(w, http.StatusConflict, "that username is already taken")
+		return
+	}
+	if err != sql.ErrNoRows {
+		jsonErr(w, http.StatusInternalServerError, "could not check username")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not hash password")
+		return
+	}
+	res, err := a.db.ExecContext(r.Context(), `
+		INSERT INTO users(forgejo_id, username, display_name, password_hash, auth_source, created_at)
+		VALUES(?, ?, ?, ?, 'local', ?)`,
+		localForgejoID(), username, username, string(hash), time.Now().Unix())
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not create account")
+		log.Printf("register: %v", err)
+		return
+	}
+	uid, _ := res.LastInsertId()
+	a.setSessionCookie(w, uid)
+	u, err := a.userByID(r.Context(), uid)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not load account")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": u})
+}
+
+func (a *App) handleLocalLogin(w http.ResponseWriter, r *http.Request) {
+	if !csrfOK(r) {
+		jsonErr(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	if !a.loginLimiter.allow(clientKey(r), 0.2, 10) {
+		jsonErr(w, http.StatusTooManyRequests, "slow down, meow")
+		return
+	}
+	var in struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		jsonErr(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	username := strings.TrimSpace(in.Username)
+	var uid int64
+	var hash, source string
+	err := a.db.QueryRowContext(r.Context(), `
+		SELECT id, password_hash, auth_source FROM users WHERE username = ? COLLATE NOCASE`, username).
+		Scan(&uid, &hash, &source)
+	if err == sql.ErrNoRows {
+		jsonErr(w, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not sign in")
+		return
+	}
+	if source != "local" || hash == "" {
+		jsonErr(w, http.StatusBadRequest, "that account signs in with adachigit")
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
+		jsonErr(w, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
+	a.setSessionCookie(w, uid)
+	u, err := a.userByID(r.Context(), uid)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not load account")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": u})
+}
 
 type ForgejoUser struct {
 	ID        int64  `json:"id"`

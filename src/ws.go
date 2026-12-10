@@ -151,6 +151,7 @@ func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 	_ = a.hub.add(c)
 	a.broadcastPresenceState(u.ID)
 	go a.writePump(c)
+	a.voiceSnapshot(c, u.ID)
 	a.readPump(c, u)
 }
 
@@ -182,11 +183,12 @@ func (a *App) writePump(c *wsClient) {
 
 func (a *App) readPump(c *wsClient, u *apiUser) {
 	defer func() {
+		a.voiceDisconnect(c)
 		a.hub.remove(c)
 		c.conn.Close()
 		a.broadcastPresenceState(u.ID)
 	}()
-	c.conn.SetReadLimit(8192)
+	c.conn.SetReadLimit(65536)
 	c.conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 	c.conn.SetPongHandler(func(string) error {
 		c.conn.SetReadDeadline(time.Now().Add(90 * time.Second))
@@ -198,13 +200,26 @@ func (a *App) readPump(c *wsClient, u *apiUser) {
 			return
 		}
 		var in struct {
-			Type           string `json:"type"`
-			ConversationID int64  `json:"conversation_id"`
+			Type           string          `json:"type"`
+			ConversationID int64           `json:"conversation_id"`
+			ChannelID      int64           `json:"channel_id"`
+			ToUserID       int64           `json:"to_user_id"`
+			Muted          bool            `json:"muted"`
+			Deafened       bool            `json:"deafened"`
+			Data           json.RawMessage `json:"data"`
 		}
 		if json.Unmarshal(data, &in) != nil {
 			continue
 		}
 		switch in.Type {
+		case "voice_join":
+			a.voiceJoin(c, u, in.ChannelID)
+		case "voice_leave":
+			a.voiceLeave(c, true)
+		case "voice_state":
+			a.voiceState(c, u.ID, in.Muted, in.Deafened)
+		case "voice_signal":
+			a.voiceSignal(c, u.ID, in.ToUserID, in.Data)
 		case "typing":
 			if in.ConversationID <= 0 {
 				continue

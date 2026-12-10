@@ -39,8 +39,17 @@
 		shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
 		calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
 		boost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg>',
-		help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.9 2.9 0 1 1 3.8 2.8c-.7.3-1 1-1 1.7v.3"/><path d="M12 17h.01"/></svg>'
+		help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.9 2.9 0 1 1 3.8 2.8c-.7.3-1 1-1 1.7v.3"/><path d="M12 17h.01"/></svg>',
+		speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>'
 	};
+
+	const STANDARD_EMOJIS = [
+		'😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😡',
+		'👍', '👎', '❤️', '💔', '🔥', '✨', '🎉', '🎊',
+		'💀', '👀', '🐱', '🐶', '🌸', '🌈', '🌙', '☀️',
+		'🍕', '🍰', '☕', '🎮', '💻', '🎧', '📌', '✅',
+		'❌', '😺', '😸', '😹', '😻', '🙀', '😿', '💜'
+	];
 
 	const notificationSound = new Audio('/static/notification.wav');
 	notificationSound.preload = 'auto';
@@ -102,6 +111,20 @@
 		memberSearch: '',
 		profileCache: new Map(),
 		profileLoading: new Set(),
+		voiceRooms: new Map(),
+		voice: {
+			status: 'idle',
+			channelId: null,
+			serverId: null,
+			muted: false,
+			deafened: false,
+			localStream: null,
+			peers: new Map(),
+			analysers: new Map(),
+			speaking: new Set(),
+			audioCtx: null,
+			meterTimer: null
+		},
 		unread: new Map(),
 		typing: new Map(),
 		typingTimers: new Map(),
@@ -279,11 +302,30 @@
 		return s.length > 90 ? s.slice(0, 90) + '…' : s;
 	}
 
+	function findCustomEmoji(name) {
+		const srv = activeServer();
+		if (!srv || !srv.emojis) return null;
+		return srv.emojis.find(e => e.name.toLowerCase() === name.toLowerCase()) || null;
+	}
+
 	function renderInline(parent, text) {
 		let i = 0;
 		while (i < text.length) {
 			const rest = text.slice(i);
 			let m;
+			if ((m = rest.match(/^:([a-zA-Z0-9_]{2,32}):/))) {
+				const emoji = findCustomEmoji(m[1]);
+				if (emoji) {
+					parent.append(h('img', {
+						class: 'custom-emoji',
+						src: emoji.url,
+						alt: m[0],
+						draggable: 'false'
+					}));
+					i += m[0].length;
+					continue;
+				}
+			}
 			if ((m = rest.match(/^`([^`\n]+)`/))) {
 				parent.append(h('code', {}, m[1]));
 				i += m[0].length;
@@ -495,13 +537,96 @@
 				h('span', {}, 'adachat')
 			)
 		);
+		const username = h('input', {
+			class: 'login-input',
+			type: 'text',
+			placeholder: 'username',
+			autocomplete: 'username',
+			maxlength: '32',
+			required: true
+		});
+		const password = h('input', {
+			class: 'login-input',
+			type: 'password',
+			placeholder: 'password',
+			autocomplete: 'current-password',
+			minlength: '8',
+			maxlength: '72',
+			required: true
+		});
+		const confirm = h('input', {
+			class: 'login-input hidden',
+			type: 'password',
+			placeholder: 'confirm password',
+			autocomplete: 'new-password',
+			minlength: '8',
+			maxlength: '72'
+		});
+		const error = h('p', { class: 'login-error hidden' });
+		let mode = 'login';
+		const submit = h('button', { class: 'login-submit', type: 'submit' }, 'sign in');
+		const switchMode = h('button', { class: 'login-switch', type: 'button' }, 'new here? create an account');
+		const form = h('form', { class: 'login-form' },
+			h('div', { class: 'login-divider' }, h('span', {}, 'or use a local account')),
+			username,
+			password,
+			confirm,
+			error,
+			submit,
+			switchMode
+		);
+		const setMode = next => {
+			mode = next;
+			const registering = mode === 'register';
+			confirm.classList.toggle('hidden', !registering);
+			confirm.required = registering;
+			password.autocomplete = registering ? 'new-password' : 'current-password';
+			submit.textContent = registering ? 'create account' : 'sign in';
+			switchMode.textContent = registering ? 'already have an account? sign in' : 'new here? create an account';
+			error.classList.add('hidden');
+		};
+		switchMode.addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
+		form.addEventListener('submit', async e => {
+			e.preventDefault();
+			error.classList.add('hidden');
+			const u = username.value.trim();
+			const p = password.value;
+			if (mode === 'register' && p !== confirm.value) {
+				error.textContent = 'passwords do not match, meow';
+				error.classList.remove('hidden');
+				return;
+			}
+			submit.disabled = true;
+			try {
+				const res = await fetch(mode === 'register' ? '/api/register' : '/api/login', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'X-Chat-CSRF': '1' },
+					credentials: 'same-origin',
+					body: JSON.stringify({ username: u, password: p })
+				});
+				const data = await res.json().catch(() => ({}));
+				if (!res.ok) {
+					error.textContent = data.error || 'could not sign in';
+					error.classList.remove('hidden');
+					return;
+				}
+				window.location.href = '/';
+			} catch {
+				error.textContent = 'could not reach the server, meow';
+				error.classList.remove('hidden');
+			} finally {
+				submit.disabled = false;
+			}
+		});
 		const panel = h('div', { class: 'login-panel' },
 			h('h1', { class: 'login-title' }, 'this is my chatting platform!'),
 			h('p', { class: 'login-sub' }, 'you are welcomed here :3'),
 			h('a', { class: 'login-action', href: '/auth/login' },
 				h('span', {}, 'sign in with adachigit'),
 				h('span', { class: 'login-arrow', 'aria-hidden': 'true' }, '→')
-			)
+			),
+			form,
+			h('p', { class: 'login-note' }, 'local accounts stay on adachat and are not linked to adachigit.')
 		);
 		root.append(h('div', { class: 'login' }, head, h('div', { class: 'login-main' }, panel)));
 	}
@@ -600,12 +725,7 @@
 			: 'Friends';
 		const titlebar = h('div', { class: 'dc-titlebar' },
 			h('div', { class: 'dc-titlebar-left' }, icon('chat')),
-			h('div', { class: 'dc-titlebar-title' }, pageTitle),
-			h('div', { class: 'dc-window-controls' },
-				h('button', { class: 'dc-window-btn', title: 'Minimize', onclick: () => toast('this is a browser tab, meow :3') }, '—'),
-				h('button', { class: 'dc-window-btn', title: 'Maximize', onclick: () => toast('this is a browser tab, meow :3') }, '□'),
-				h('button', { class: 'dc-window-btn close', title: 'Close', onclick: () => toast('this is a browser tab, silly :3') }, '✕')
-			)
+			h('div', { class: 'dc-titlebar-title' }, pageTitle)
 		);
 		const app = h('div', { class: 'app' },
 			h('aside', { class: 'rail', id: 'rail' }),
@@ -663,7 +783,10 @@
 		const srv = activeServer();
 		const top = h('div', { class: 'sidebar-top' + (srv ? ' server-top' : '') });
 		const scroll = h('div', { class: 'sidebar-scroll' });
-		sb.append(top, scroll, userPanel());
+		sb.append(top, scroll);
+		const voicePanel = voiceStatusPanel();
+		if (voicePanel) sb.append(voicePanel);
+		sb.append(userPanel());
 
 		if (srv) {
 			top.append(h('button', {
@@ -672,46 +795,41 @@
 				onclick: () => openServerMenu(srv)
 			}, h('span', { class: 'name' }, srv.name), icon('chevron', 'chevron')));
 
-			scroll.append(h('div', {
-				class: 'boost-card',
-				onclick: () => toast('server boosts are not in adachat yet :3')
-			},
-				h('div', { class: 'boost-head' },
-					h('span', {}, 'Boost Goal'),
-					h('span', { class: 'boost-count' }, '0 / 14')
-				),
-				h('div', { class: 'boost-bar' }, h('span', { class: 'boost-fill' })),
-				h('div', { class: 'boost-sub' }, 'Level 0')
-			));
 			const menu = h('div', { class: 'server-menu' },
 				serverMenuItem('calendar', 'Events', () => toast('Events are not in adachat yet :3')),
 				serverMenuItem('threads', 'Channels & Roles', () => openServerSettings(srv)),
-				serverMenuItem('users', 'Members', () => openServerSettings(srv)),
-				serverMenuItem('boost', 'Server Boosts', () => toast('Server boosts are not in adachat yet :3'))
+				serverMenuItem('users', 'Members', () => openServerSettings(srv))
 			);
 			scroll.append(menu);
 
 			const canManage = srv.role === 'owner' || srv.role === 'admin';
-			const channelList = h('div', { class: 'channel-list' });
-			const chevron = icon('chevron', 'category-chevron');
-			const category = h('button', {
-				class: 'channel-category',
-				onclick: () => {
-					channelList.classList.toggle('collapsed');
-					chevron.classList.toggle('collapsed');
-				}
-			}, chevron, h('span', {}, 'Text Channels'));
-			const categoryRow = h('div', { class: 'channel-category-row' }, category,
-				canManage ? h('button', {
-					class: 'category-add',
-					title: 'Create channel',
-					onclick: () => channelModal(srv)
-				}, icon('plus')) : null
-			);
-			scroll.append(categoryRow, channelList);
+			const textChannels = srv.channels.filter(c => c.kind !== 'voice');
+			const voiceChannels = srv.channels.filter(c => c.kind === 'voice');
 
-			for (const ch of srv.channels) {
-				const active = state.active && state.active.conversationId === ch.conversation_id;
+			const makeCategory = (label, kind, channels) => {
+				const list = h('div', { class: 'channel-list' });
+				const chevron = icon('chevron', 'category-chevron');
+				const category = h('button', {
+					class: 'channel-category',
+					onclick: () => {
+						list.classList.toggle('collapsed');
+						chevron.classList.toggle('collapsed');
+					}
+				}, chevron, h('span', {}, label));
+				const categoryRow = h('div', { class: 'channel-category-row' }, category,
+					canManage ? h('button', {
+						class: 'category-add',
+						title: `Create ${kind} channel`,
+						onclick: () => channelModal(srv, kind)
+					}, icon('plus')) : null
+				);
+				scroll.append(categoryRow, list);
+				return list;
+			};
+
+			const textList = makeCategory('Text Channels', 'text', textChannels);
+			for (const ch of textChannels) {
+				const active = state.active && state.active.kind === 'channel' && state.active.conversationId === ch.conversation_id;
 				const row = h('button', {
 					class: 'channel' + (active ? ' active' : ''),
 					onclick: () => openConversation({
@@ -724,7 +842,23 @@
 					})
 				}, h('span', { class: 'channel-icon' }, '#'), h('span', { class: 'name' }, ch.name));
 				if (state.unread.has(ch.conversation_id)) row.append(h('span', { class: 'badge dot' }));
-				channelList.append(row);
+				textList.append(row);
+			}
+
+			const voiceList = makeCategory('Voice Channels', 'voice', voiceChannels);
+			for (const ch of voiceChannels) {
+				const active = state.active && state.active.kind === 'voice' && state.active.voiceChannelId === ch.id;
+				const row = h('button', {
+					class: 'channel voice-channel' + (active ? ' active' : ''),
+					onclick: () => openVoiceChannel(ch, srv)
+				}, icon('speaker', 'voice-icon'), h('span', { class: 'name' }, ch.name));
+				voiceList.append(row);
+				const participants = state.voiceRooms.get(ch.id) || [];
+				if (participants.length) {
+					const list = h('div', { class: 'voice-members' });
+					for (const p of participants) list.append(voiceParticipantRow(p, srv));
+					voiceList.append(list);
+				}
 			}
 			scroll.append(h('button', {
 				class: 'invite-row',
@@ -751,10 +885,6 @@
 				class: 'side-item' + (friendsActive ? ' active' : ''),
 				onclick: () => { state.friendsTab = 'online'; goHome(); }
 			}, icon('users'), h('span', { class: 'label' }, 'Friends'), state.requests.length ? h('span', { class: 'badge' }, String(state.requests.length)) : null));
-			scroll.append(stubNav('nitro', 'Nitro Home'));
-			scroll.append(stubNav('shop', 'Shop'));
-			scroll.append(stubNav('compass', 'Quests'));
-
 			const dmHeader = h('div', { class: 'sidebar-title dm-title' },
 				h('span', {}, 'Direct Messages'),
 				h('button', { class: 'title-add', title: 'Add friend', onclick: () => { state.friendsTab = 'add'; goHome(); } }, icon('plus'))
@@ -782,13 +912,6 @@
 		if (newScroll) newScroll.scrollTop = scrollTop;
 	}
 
-	function stubNav(iconName, label) {
-		return h('button', {
-			class: 'side-item dc-stub',
-			onclick: () => toast(`${label} is just a visual placeholder for now :3`)
-		}, icon(iconName), h('span', { class: 'label' }, label));
-	}
-
 	function serverMenuItem(iconName, label, onClick) {
 		return h('button', { class: 'server-menu-item', onclick: onClick }, icon(iconName), h('span', {}, label));
 	}
@@ -809,14 +932,14 @@
 			meta,
 			h('div', { class: 'user-actions' },
 				h('button', {
-					class: 'user-icon',
-					title: 'Mute (visual only)',
-					onclick: () => toast('voice chat is not in adachat yet :3')
+					class: 'user-icon' + (state.voice.muted ? ' active' : ''),
+					title: state.voice.muted ? 'Unmute' : 'Mute',
+					onclick: toggleVoiceMute
 				}, icon('mic')),
 				h('button', {
-					class: 'user-icon',
-					title: 'Deafen (visual only)',
-					onclick: () => toast('voice chat is not in adachat yet :3')
+					class: 'user-icon' + (state.voice.deafened ? ' active' : ''),
+					title: state.voice.deafened ? 'Undeafen' : 'Deafen',
+					onclick: toggleVoiceDeafen
 				}, icon('headphones')),
 				h('button', {
 					class: 'user-icon',
@@ -846,6 +969,10 @@
 		const main = document.getElementById('main');
 		if (!main) return;
 		main.replaceChildren();
+		if (state.active?.kind === 'voice') {
+			main.append(buildVoiceRoom());
+			return;
+		}
 		if (state.active) {
 			main.append(buildChat());
 			renderMessages();
@@ -891,10 +1018,10 @@
 			h('div', { class: 'chat-header-actions' },
 				channel
 					? headerAction('threads', 'Threads', () => toast('threads are not in adachat yet :3'))
-					: headerAction('phone', 'Start Voice Call', () => toast('voice chat is not in adachat yet :3')),
+					: headerAction('phone', 'Start Voice Call', () => toast('DM calls are coming soon, meow :3')),
 				channel
 					? headerAction('bell', 'Notification Settings', () => toast('notification settings are not in adachat yet :3'))
-					: headerAction('video', 'Start Video Call', () => toast('video chat is not in adachat yet :3')),
+					: headerAction('video', 'Start Video Call', () => toast('DM video calls are coming soon, meow :3')),
 				headerAction('pin', 'Pinned Messages', openPinned),
 				headerAction('users', channel ? 'Member List' : 'Profile', () => {
 					if (channel) document.getElementById('members')?.scrollIntoView({ behavior: 'smooth' });
@@ -978,21 +1105,20 @@
 			fileInput.value = '';
 			renderPendingFiles(pending);
 		});
-		const composerAction = (iconName, title) => h('button', {
+		const composerAction = (iconName, title, onClick) => h('button', {
 			class: 'composer-action',
 			type: 'button',
 			title,
-			onclick: () => toast(`${title} is not in adachat yet :3`)
+			onclick: onClick || (() => toast(`${title} is not in adachat yet :3`))
 		}, icon(iconName));
 		const form = h('form', {
 			class: 'composer',
 			onsubmit: e => { e.preventDefault(); sendMessage(); }
 		}, attach, ta,
 			h('div', { class: 'composer-actions' },
-				composerAction('smile', 'Emoji'),
-				composerAction('gift', 'Gift'),
+				composerAction('smile', 'Emoji', e => openComposerPicker(e.currentTarget, 'emoji', ta)),
 				composerAction('gif', 'GIF'),
-				composerAction('sticker', 'Stickers'),
+				composerAction('sticker', 'Stickers', e => openComposerPicker(e.currentTarget, 'stickers', ta)),
 				h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send'))
 			)
 		);
@@ -1364,7 +1490,7 @@
 	}
 
 	async function sendMessage() {
-		if (!state.active || state.sending) return;
+		if (!state.active || state.active.kind === 'voice' || state.sending) return;
 		if (state.editingMessage) {
 			const content = state.draft.trim();
 			if (!content) return;
@@ -1442,7 +1568,7 @@
 	}
 
 	function sendTyping() {
-		if (!state.active || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+		if (!state.active || state.active.kind === 'voice' || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
 		const now = Date.now();
 		if (now - state.lastTypingAt < 2000) return;
 		state.lastTypingAt = now;
@@ -1452,6 +1578,134 @@
 	}
 
 
+
+	function insertComposerText(textarea, text) {
+		const start = textarea.selectionStart ?? textarea.value.length;
+		const end = textarea.selectionEnd ?? textarea.value.length;
+		textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+		textarea.selectionStart = textarea.selectionEnd = start + text.length;
+		textarea.focus();
+		textarea.dispatchEvent(new Event('input', { bubbles: true }));
+	}
+
+	function openComposerPicker(anchor, initialTab, textarea) {
+		closeContextMenus();
+		document.querySelectorAll('.composer-picker').forEach(el => el.remove());
+		const server = activeServer();
+		let tab = initialTab === 'stickers' ? 'stickers' : 'emoji';
+		const body = h('div', { class: 'composer-picker-body' });
+		const tabs = h('div', { class: 'composer-picker-tabs' });
+		const picker = h('div', { class: 'composer-picker' });
+		const close = () => {
+			picker.remove();
+			document.removeEventListener('keydown', onKey);
+		};
+		const onKey = e => { if (e.key === 'Escape') close(); };
+		const paint = () => {
+			tabs.replaceChildren(
+				h('button', {
+					class: 'composer-picker-tab' + (tab === 'emoji' ? ' active' : ''),
+					onclick: () => { tab = 'emoji'; paint(); }
+				}, 'Emoji'),
+				h('button', {
+					class: 'composer-picker-tab' + (tab === 'stickers' ? ' active' : ''),
+					onclick: () => { tab = 'stickers'; paint(); }
+				}, 'Stickers')
+			);
+			body.replaceChildren();
+			if (tab === 'stickers') {
+				const stickers = server?.stickers || [];
+				if (!stickers.length) {
+					body.append(h('div', { class: 'picker-empty' }, server ? 'no stickers in this server yet :3' : 'stickers are server-only, meow'));
+					return;
+				}
+				const grid = h('div', { class: 'sticker-grid' });
+				for (const sticker of stickers) {
+					const btn = h('button', { class: 'sticker-choice', title: sticker.name },
+						h('img', { src: sticker.url, alt: sticker.name, loading: 'lazy' })
+					);
+					btn.addEventListener('click', () => {
+						close();
+						sendSticker(sticker);
+					});
+					grid.append(btn);
+				}
+				body.append(grid);
+				return;
+			}
+			const grid = h('div', { class: 'emoji-grid' });
+			for (const emoji of STANDARD_EMOJIS) {
+				const btn = h('button', { class: 'emoji-choice', title: emoji }, emoji);
+				btn.addEventListener('click', () => {
+					insertComposerText(textarea, emoji);
+					close();
+				});
+				grid.append(btn);
+			}
+			body.append(grid);
+			const custom = server?.emojis || [];
+			if (custom.length) {
+				body.append(h('div', { class: 'picker-section-title' }, 'Server Emoji'));
+				const customGrid = h('div', { class: 'emoji-grid custom-emoji-grid' });
+				for (const emoji of custom) {
+					const btn = h('button', { class: 'emoji-choice custom-emoji-choice', title: `:${emoji.name}:` },
+						h('img', { src: emoji.url, alt: emoji.name, loading: 'lazy' })
+					);
+					btn.addEventListener('click', () => {
+						insertComposerText(textarea, `:${emoji.name}: `);
+						close();
+					});
+					customGrid.append(btn);
+				}
+				body.append(customGrid);
+			}
+		};
+		paint();
+		picker.append(tabs, body);
+		const rect = anchor.getBoundingClientRect();
+		picker.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 310)) + 'px';
+		picker.style.bottom = Math.max(8, window.innerHeight - rect.top + 8) + 'px';
+		document.body.append(picker);
+		document.addEventListener('keydown', onKey);
+		setTimeout(() => {
+			const outside = e => {
+				if (!picker.contains(e.target)) {
+					close();
+					document.removeEventListener('click', outside);
+				}
+			};
+			document.addEventListener('click', outside);
+		}, 0);
+	}
+
+	async function sendSticker(sticker) {
+		if (!state.active || state.active.kind === 'voice' || state.sending) return;
+		state.sending = true;
+		try {
+			const res = await fetch(sticker.url, { credentials: 'same-origin' });
+			if (!res.ok) throw new Error('could not load sticker');
+			const blob = await res.blob();
+			const type = sticker.content_type || blob.type || 'image/png';
+			const ext = type.includes('gif') ? 'gif' : type.includes('webp') ? 'webp' : type.includes('jpeg') ? 'jpg' : 'png';
+			const safeName = String(sticker.name || 'sticker').replace(/[^a-zA-Z0-9._-]+/g, '_');
+			const file = new File([blob], `${safeName}.${ext}`, { type });
+			const fd = new FormData();
+			fd.append('content', '');
+			fd.append('reply_to_id', state.replyTo ? String(state.replyTo.id) : '0');
+			fd.append('files', file);
+			const data = await api(`/api/conversations/${state.active.conversationId}/messages`, {
+				method: 'POST',
+				body: fd
+			});
+			state.replyTo = null;
+			document.querySelector('.reply-bar')?.remove();
+			if (data?.message) addMessage(data.message);
+		} catch (err) {
+			toast(err.message || 'could not send sticker');
+		} finally {
+			state.sending = false;
+		}
+	}
 
 	function buildFriends() {
 		const pending = state.requests.length;
@@ -1669,7 +1923,7 @@
 	function renderAddFriend() {
 		const input = h('input', {
 			type: 'text',
-			placeholder: 'Search by username…',
+			placeholder: 'Search by adachigit username…',
 			autocomplete: 'off',
 			value: state.friendQuery || ''
 		});
@@ -1686,7 +1940,7 @@
 		);
 		const wrap = h('div', { class: 'add-friend' },
 			h('h2', {}, 'Add Friend'),
-			h('p', {}, 'Search for someone by their Forgejo username. A request is sent instantly.'),
+			h('p', {}, 'Search for someone by their adachigit username. A request is sent instantly.'),
 			form,
 			results
 		);
@@ -1771,12 +2025,17 @@
 
 
 	function openServer(server) {
-		const ch = server.channels.find(c => c.name === 'general') || server.channels[0];
+		const textChannels = server.channels.filter(c => c.kind !== 'voice');
+		const ch = textChannels.find(c => c.name === 'general') || textChannels[0] || server.channels[0];
 		if (!ch) {
 			toast('This server has no channels yet');
 			return;
 		}
 		state.memberSearch = '';
+		if (ch.kind === 'voice') {
+			openVoiceChannel(ch, server);
+			return;
+		}
 		openConversation({
 			kind: 'channel',
 			conversationId: ch.conversation_id,
@@ -2089,7 +2348,7 @@
 						h('div', { class: 'profile-section-title' }, 'About Me'),
 						h('div', { class: 'profile-bio' }, p.bio || 'This user hasn’t written a bio yet.')
 					),
-					h('div', { class: 'profile-section' },
+					p.auth_source === 'local' ? null : h('div', { class: 'profile-section' },
 						h('div', { class: 'profile-section-title' }, 'Connections'),
 						h('a', {
 							class: 'profile-connection',
@@ -2491,13 +2750,15 @@
 							h('span', { class: 'account-value' }, displayName(profile))
 						),
 						h('div', { class: 'account-row' },
-							h('span', {}, 'Connected via'),
-							h('a', {
-								class: 'account-value account-link',
-								href: 'https://git.adachip.dev/' + encodeURIComponent(profile.username),
-								target: '_blank',
-								rel: 'noreferrer'
-							}, 'adachigit')
+							h('span', {}, 'Account type'),
+							profile.auth_source === 'local'
+								? h('span', { class: 'account-value' }, 'local account')
+								: h('a', {
+									class: 'account-value account-link',
+									href: 'https://git.adachip.dev/' + encodeURIComponent(profile.username),
+									target: '_blank',
+									rel: 'noreferrer'
+								}, 'adachigit')
 						)
 					),
 					h('div', { class: 'settings-section' },
@@ -2797,12 +3058,20 @@
 		codeInput.addEventListener('keydown', e => { if (e.key === 'Enter') joinBtn.click(); });
 	}
 
-	function channelModal(server) {
+	function channelModal(server, defaultKind = 'text') {
 		const input = h('input', { class: 'input', placeholder: 'new-channel', maxlength: '40' });
+		const kind = h('select', { class: 'input' },
+			h('option', { value: 'text' }, 'Text channel'),
+			h('option', { value: 'voice' }, 'Voice channel')
+		);
+		kind.value = defaultKind === 'voice' ? 'voice' : 'text';
 		const m = showModal({
 			title: 'create a channel',
-			subtitle: 'channels are where conversations happen.',
-			body: h('div', { class: 'field' }, h('label', {}, 'Channel name'), input),
+			subtitle: 'text channels are for messages. voice channels are for talking :3',
+			body: h('div', {},
+				h('div', { class: 'field' }, h('label', {}, 'Channel name'), input),
+				h('div', { class: 'field' }, h('label', {}, 'Channel type'), kind)
+			),
 			actions: [
 				{ label: 'Cancel', onClick: () => m.close() },
 				{
@@ -2810,11 +3079,13 @@
 						const name = input.value.trim();
 						if (!name) { toast('enter a pretty channel name'); return; }
 						try {
-							const res = await api(`/api/servers/${server.id}/channels`, { method: 'POST', body: { name } });
+							const res = await api(`/api/servers/${server.id}/channels`, { method: 'POST', body: { name, kind: kind.value } });
 							m.close();
 							await refreshBootstrap();
 							const found = findChannel(res.conversation_id);
-							if (found) openConversation({
+							if (!found) return;
+							if (found.channel.kind === 'voice') openVoiceChannel(found.channel, found.server);
+							else openConversation({
 								kind: 'channel',
 								conversationId: found.channel.conversation_id,
 								name: found.channel.name,
@@ -2998,10 +3269,93 @@
 			));
 		}
 
+		let mediaEmojiName, mediaEmojiFile, mediaStickerName, mediaStickerFile;
+		const reopen = async () => {
+			m.close();
+			await refreshBootstrap();
+			const updated = findServer(s.id);
+			if (updated) openServerSettings(updated);
+		};
+		const mediaList = (kind, items) => {
+			const host = h('div', { class: 'settings-list' });
+			if (!items || items.length === 0) {
+				host.append(h('div', { class: 'sidebar-hint' }, kind === 'emoji' ? 'no emojis yet, meow.' : 'no stickers yet, meow.'));
+				return host;
+			}
+			for (const item of items) {
+				const del = h('button', { class: 'icon-btn', title: `delete ${kind}` }, icon('trash'));
+				del.addEventListener('click', async () => {
+					try {
+						await api(`/api/servers/${s.id}/${kind}s/${item.id}`, { method: 'DELETE' });
+						toast(`${kind} deleted`, 'ok');
+						await reopen();
+					} catch (err) {
+						toast(err.message);
+					}
+				});
+				host.append(h('div', { class: 'settings-row settings-media-row' },
+					h('img', { class: 'settings-media-preview', src: item.url, alt: item.name }),
+					h('span', { class: 'settings-name' }, kind === 'emoji' ? `:${item.name}:` : item.name),
+					del
+				));
+			}
+			return host;
+		};
+		mediaEmojiName = h('input', { class: 'input', placeholder: 'emoji_name', maxlength: '32' });
+		mediaEmojiFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'settings-file-input' });
+		const emojiChoose = h('label', { class: 'btn small upload-btn' }, 'Choose file', mediaEmojiFile);
+		const emojiUpload = h('button', { class: 'btn small' }, 'Upload emoji');
+		emojiUpload.addEventListener('click', async () => {
+			if (!mediaEmojiFile.files || !mediaEmojiFile.files[0]) { toast('choose an emoji image first'); return; }
+			emojiUpload.disabled = true;
+			try {
+				const fd = new FormData();
+				fd.append('name', mediaEmojiName.value.trim());
+				fd.append('emoji', mediaEmojiFile.files[0]);
+				await api(`/api/servers/${s.id}/emojis`, { method: 'POST', body: fd });
+				toast('emoji added, meow', 'ok');
+				await reopen();
+			} catch (err) {
+				toast(err.message);
+			} finally {
+				emojiUpload.disabled = false;
+			}
+		});
+		mediaStickerName = h('input', { class: 'input', placeholder: 'sticker name', maxlength: '32' });
+		mediaStickerFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'settings-file-input' });
+		const stickerChoose = h('label', { class: 'btn small upload-btn' }, 'Choose file', mediaStickerFile);
+		const stickerUpload = h('button', { class: 'btn small' }, 'Upload sticker');
+		stickerUpload.addEventListener('click', async () => {
+			if (!mediaStickerFile.files || !mediaStickerFile.files[0]) { toast('choose a sticker image first'); return; }
+			stickerUpload.disabled = true;
+			try {
+				const fd = new FormData();
+				fd.append('name', mediaStickerName.value.trim());
+				fd.append('sticker', mediaStickerFile.files[0]);
+				await api(`/api/servers/${s.id}/stickers`, { method: 'POST', body: fd });
+				toast('sticker added, meow', 'ok');
+				await reopen();
+			} catch (err) {
+				toast(err.message);
+			} finally {
+				stickerUpload.disabled = false;
+			}
+		});
+
 		const body = h('div', { class: 'settings-body' },
 			h('div', { class: 'settings-section' },
 				h('div', { class: 'settings-title' }, 'Server icon'),
 				h('div', { class: 'settings-icon-row' }, preview, h('div', { class: 'settings-icon-actions' }, fileInput, h('div', { class: 'copy-row', style: 'justify-content:flex-start' }, uploadBtn, removeBtn)))
+			),
+			h('div', { class: 'settings-section' },
+				h('div', { class: 'settings-title' }, 'Emojis'),
+				mediaList('emoji', s.emojis || []),
+				h('div', { class: 'settings-inline' }, mediaEmojiName, emojiChoose, emojiUpload)
+			),
+			h('div', { class: 'settings-section' },
+				h('div', { class: 'settings-title' }, 'Stickers'),
+				mediaList('sticker', s.stickers || []),
+				h('div', { class: 'settings-inline' }, mediaStickerName, stickerChoose, stickerUpload)
 			),
 			h('div', { class: 'settings-section' },
 				h('div', { class: 'settings-title' }, 'Roles'),
@@ -3045,6 +3399,525 @@
 
 
 
+	function findVoiceChannel(channelID) {
+		for (const server of state.servers) {
+			const channel = server.channels.find(c => c.id === channelID && c.kind === 'voice');
+			if (channel) return { channel, server };
+		}
+		return null;
+	}
+
+	function voiceUser(p) {
+		return {
+			id: p.user_id || p.id,
+			username: p.username || '',
+			display_name: p.display_name || p.username || 'unknown',
+			avatar_url: p.avatar_url || '',
+			nameplate: p.nameplate || ''
+		};
+	}
+
+	function voiceParticipantInfo(userID) {
+		for (const server of state.servers) {
+			const member = server.members.find(m => m.id === userID);
+			if (member) return voiceUser(member);
+		}
+		return { id: userID, username: 'unknown', display_name: 'unknown', avatar_url: '', nameplate: '' };
+	}
+
+	function openVoiceChannel(channel, server) {
+		state.active = {
+			kind: 'voice',
+			voiceChannelId: channel.id,
+			conversationId: channel.conversation_id,
+			name: channel.name,
+			topic: channel.topic,
+			serverId: server.id,
+			serverName: server.name
+		};
+		state.messages = [];
+		state.messageIds.clear();
+		state.draft = '';
+		state.pendingFiles = [];
+		state.replyTo = null;
+		state.editingMessage = null;
+		state.memberSearch = '';
+		const target = '#/voice/' + channel.id;
+		if (location.hash !== target) history.pushState(null, '', target);
+		renderApp();
+	}
+
+	function voiceParticipantRow(p, srv) {
+		const u = voiceUser(p);
+		const name = h('span', { class: 'voice-member-name' }, displayName(u));
+		if (u.nameplate) name.style.color = u.nameplate;
+		const row = h('button', {
+			class: 'voice-member' + (state.voice.speaking.has(String(p.user_id)) ? ' speaking' : ''),
+			dataset: { voiceUser: String(p.user_id) },
+			onclick: () => openProfile(p.user_id, srv.id)
+		},
+			avatar(u, 24, { status: false }),
+			name,
+			p.muted ? h('span', { class: 'voice-member-icon', title: 'Muted' }, icon('mic')) : null,
+			p.deafened ? h('span', { class: 'voice-member-icon', title: 'Deafened' }, icon('headphones')) : null
+		);
+		return row;
+	}
+
+	function voiceStatusPanel() {
+		if (!state.voice.channelId) return null;
+		const found = findVoiceChannel(state.voice.channelId);
+		const name = found ? found.channel.name : 'voice';
+		return h('div', { class: 'voice-status' },
+			h('div', { class: 'voice-status-head' },
+				icon('speaker'),
+				h('span', {}, state.voice.status === 'connecting' ? 'Connecting…' : 'Voice Connected')
+			),
+			h('div', { class: 'voice-status-name' }, name),
+			h('div', { class: 'voice-status-actions' },
+				h('button', {
+					class: 'voice-status-btn' + (state.voice.muted ? ' active' : ''),
+					title: state.voice.muted ? 'Unmute' : 'Mute',
+					onclick: toggleVoiceMute
+				}, icon('mic')),
+				h('button', {
+					class: 'voice-status-btn' + (state.voice.deafened ? ' active' : ''),
+					title: state.voice.deafened ? 'Undeafen' : 'Deafen',
+					onclick: toggleVoiceDeafen
+				}, icon('headphones')),
+				h('button', {
+					class: 'voice-status-btn leave',
+					title: 'Disconnect',
+					onclick: () => leaveVoice()
+				}, icon('x'))
+			)
+		);
+	}
+
+	function voiceRoomParticipants(channelID) {
+		const list = (state.voiceRooms.get(channelID) || []).slice();
+		if (state.voice.status !== 'idle' && state.voice.channelId === channelID && state.me) {
+			if (!list.some(p => p.user_id === state.me.id)) {
+				list.unshift({
+					user_id: state.me.id,
+					username: state.me.username,
+					display_name: displayName(state.me),
+					avatar_url: state.me.avatar_url,
+					nameplate: state.me.nameplate,
+					muted: state.voice.muted,
+					deafened: state.voice.deafened
+				});
+			}
+		}
+		return list;
+	}
+
+	function voiceTile(p) {
+		const u = voiceUser(p);
+		return h('div', {
+			class: 'voice-tile clickable' + (state.voice.speaking.has(String(p.user_id)) ? ' speaking' : ''),
+			dataset: { voiceUser: String(p.user_id) },
+			onclick: () => openProfile(p.user_id, state.active?.serverId)
+		},
+			h('div', { class: 'voice-tile-avatar' }, avatar(u, 72)),
+			h('div', { class: 'voice-tile-name' }, displayName(u)),
+			h('div', { class: 'voice-tile-state' },
+				p.muted ? icon('mic') : null,
+				p.deafened ? icon('headphones') : null
+			)
+		);
+	}
+
+	function buildVoiceRoom() {
+		const active = state.active;
+		const found = findVoiceChannel(active.voiceChannelId);
+		const connected = state.voice.status === 'joined' && state.voice.channelId === active.voiceChannelId;
+		const connecting = state.voice.status === 'connecting' && state.voice.channelId === active.voiceChannelId;
+		const participants = voiceRoomParticipants(active.voiceChannelId);
+		const header = h('div', { class: 'chat-header' },
+			h('button', {
+				class: 'icon-btn mobile-toggle',
+				title: 'Channels',
+				onclick: () => document.getElementById('sidebar')?.classList.toggle('open')
+			}, icon('menu')),
+			h('div', { class: 'chat-title voice-chat-title' }, icon('speaker'), h('span', {}, active.name)),
+			h('div', { class: 'chat-header-actions' },
+				h('button', {
+					class: 'chat-header-icon',
+					title: 'Member List',
+					onclick: () => document.getElementById('members')?.scrollIntoView({ behavior: 'smooth' })
+				}, icon('users'))
+			)
+		);
+		const tiles = participants.length
+			? participants.map(voiceTile)
+			: [h('div', { class: 'voice-empty' }, 'No one is in here yet :3')];
+		const controls = h('div', { class: 'voice-controls' },
+			connected ? h('div', { class: 'voice-control-group' },
+				h('button', {
+					class: 'voice-control' + (state.voice.muted ? ' active' : ''),
+					title: state.voice.muted ? 'Unmute' : 'Mute',
+					onclick: toggleVoiceMute
+				}, icon('mic')),
+				h('button', {
+					class: 'voice-control' + (state.voice.deafened ? ' active' : ''),
+					title: state.voice.deafened ? 'Undeafen' : 'Deafen',
+					onclick: toggleVoiceDeafen
+				}, icon('headphones')),
+				h('button', {
+					class: 'voice-control leave',
+					title: 'Disconnect',
+					onclick: () => leaveVoice()
+				}, icon('phone'))
+			) : h('button', {
+				class: 'btn primary voice-join',
+				disabled: connecting,
+				onclick: () => { if (found) joinVoice(found.channel); }
+			}, connecting ? 'Connecting…' : 'Join Voice')
+		);
+		return h('div', { class: 'chat voice-room' },
+			header,
+			h('div', { class: 'voice-stage' },
+				h('div', { class: 'voice-stage-head' },
+					h('div', { class: 'voice-stage-icon' }, icon('speaker')),
+					h('div', {},
+						h('div', { class: 'voice-stage-title' }, active.name),
+						h('div', { class: 'voice-stage-sub' }, connected ? 'You are connected.' : participants.length ? `${participants.length} connected` : 'Voice channel')
+					)
+				),
+				h('div', { class: 'voice-tiles' }, ...tiles),
+				controls,
+				h('div', { class: 'voice-hint' }, 'voice uses your microphone. headphones are recommended :3')
+			)
+		);
+	}
+
+	async function joinVoice(channel) {
+		if (!channel) return;
+		if (state.voice.status === 'joined' && state.voice.channelId === channel.id) return;
+		if (state.voice.status !== 'idle') await leaveVoice(true);
+		if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+			toast('websocket is not connected, meow');
+			return;
+		}
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+			toast('this browser cannot do microphone stuff :3');
+			return;
+		}
+		state.voice.channelId = channel.id;
+		state.voice.serverId = activeServer()?.id || null;
+		state.voice.status = 'connecting';
+		renderSidebar();
+		if (state.active?.kind === 'voice') renderMain();
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+				video: false
+			});
+			state.voice.localStream = stream;
+			applyVoiceTrackState();
+			startVoiceMeter(String(state.me.id), stream);
+			if (!sendVoice({ type: 'voice_join', channel_id: channel.id })) {
+				cleanupVoice();
+				renderSidebar();
+				if (state.active?.kind === 'voice') renderMain();
+				toast('could not join voice, meow');
+			}
+		} catch (err) {
+			cleanupVoice();
+			renderSidebar();
+			if (state.active?.kind === 'voice') renderMain();
+			toast('microphone access was denied or failed');
+		}
+	}
+
+	function leaveVoice(quiet) {
+		if (state.voice.channelId) sendVoice({ type: 'voice_leave' });
+		cleanupVoice();
+		renderSidebar();
+		if (state.active?.kind === 'voice') renderMain();
+		if (!quiet) toast('left voice :3');
+	}
+
+	function cleanupVoice() {
+		for (const peer of state.voice.peers.values()) {
+			try { peer.pc.close(); } catch {}
+			if (peer.audio) {
+				peer.audio.pause();
+				peer.audio.srcObject = null;
+				peer.audio.remove();
+			}
+		}
+		state.voice.peers.clear();
+		for (const [key, analyser] of state.voice.analysers) stopVoiceMeter(key);
+		state.voice.analysers.clear();
+		if (state.voice.meterTimer) {
+			clearInterval(state.voice.meterTimer);
+			state.voice.meterTimer = null;
+		}
+		if (state.voice.audioCtx) {
+			state.voice.audioCtx.close().catch(() => {});
+			state.voice.audioCtx = null;
+		}
+		if (state.voice.localStream) {
+			for (const track of state.voice.localStream.getTracks()) track.stop();
+			state.voice.localStream = null;
+		}
+		state.voice.speaking.clear();
+		state.voice.status = 'idle';
+		state.voice.channelId = null;
+		state.voice.serverId = null;
+	}
+
+	function applyVoiceTrackState() {
+		if (!state.voice.localStream) return;
+		const enabled = !state.voice.muted && !state.voice.deafened;
+		for (const track of state.voice.localStream.getAudioTracks()) track.enabled = enabled;
+		for (const peer of state.voice.peers.values()) {
+			if (peer.audio) peer.audio.muted = state.voice.deafened;
+		}
+	}
+
+	function toggleVoiceMute() {
+		if (state.voice.status === 'idle' || !state.voice.channelId) {
+			toast('join a voice channel first :3');
+			return;
+		}
+		state.voice.muted = !state.voice.muted;
+		applyVoiceTrackState();
+		sendVoice({ type: 'voice_state', muted: state.voice.muted, deafened: state.voice.deafened });
+		renderSidebar();
+		if (state.active?.kind === 'voice') renderMain();
+	}
+
+	function toggleVoiceDeafen() {
+		if (state.voice.status === 'idle' || !state.voice.channelId) {
+			toast('join a voice channel first :3');
+			return;
+		}
+		state.voice.deafened = !state.voice.deafened;
+		applyVoiceTrackState();
+		sendVoice({ type: 'voice_state', muted: state.voice.muted, deafened: state.voice.deafened });
+		renderSidebar();
+		if (state.active?.kind === 'voice') renderMain();
+	}
+
+	function sendVoice(payload) {
+		if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return false;
+		try {
+			state.ws.send(JSON.stringify(payload));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	function voicePeer(participant, initiate) {
+		const id = participant.user_id || participant.id;
+		if (!id) return null;
+		let peer = state.voice.peers.get(id);
+		if (peer) {
+			peer.participant = participant;
+			return peer;
+		}
+		const pc = new RTCPeerConnection({
+			iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+		});
+		const audio = new Audio();
+		audio.autoplay = true;
+		audio.playsInline = true;
+		audio.muted = state.voice.deafened;
+		audio.className = 'voice-audio';
+		document.body.append(audio);
+		peer = { pc, audio, participant, pending: [] };
+		state.voice.peers.set(id, peer);
+		if (state.voice.localStream) {
+			for (const track of state.voice.localStream.getTracks()) pc.addTrack(track, state.voice.localStream);
+		}
+		pc.onicecandidate = e => {
+			if (!e.candidate) return;
+			sendVoice({ type: 'voice_signal', to_user_id: id, data: { type: 'ice', candidate: e.candidate } });
+		};
+		pc.ontrack = e => {
+			audio.srcObject = e.streams[0];
+			audio.play().catch(() => {});
+			startVoiceMeter(String(id), e.streams[0]);
+		};
+		pc.onconnectionstatechange = () => {
+			if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+				closeVoicePeer(id);
+			}
+		};
+		if (initiate) makeVoiceOffer(id).catch(() => {});
+		return peer;
+	}
+
+	async function makeVoiceOffer(id) {
+		const peer = state.voice.peers.get(id);
+		if (!peer) return;
+		const offer = await peer.pc.createOffer();
+		await peer.pc.setLocalDescription(offer);
+		sendVoice({
+			type: 'voice_signal',
+			to_user_id: id,
+			data: { type: 'offer', sdp: peer.pc.localDescription }
+		});
+	}
+
+	async function handleVoiceSignal(data) {
+		const from = data.from_user_id;
+		const sig = data.data;
+		if (!from || !sig) return;
+		const participant = voiceParticipantInfo(from);
+		const peer = voicePeer(participant, false);
+		if (!peer) return;
+		try {
+			if (sig.type === 'offer') {
+				await peer.pc.setRemoteDescription(sig.sdp);
+				for (const candidate of peer.pending) {
+					await peer.pc.addIceCandidate(candidate).catch(() => {});
+				}
+				peer.pending = [];
+				const answer = await peer.pc.createAnswer();
+				await peer.pc.setLocalDescription(answer);
+				sendVoice({
+					type: 'voice_signal',
+					to_user_id: from,
+					data: { type: 'answer', sdp: peer.pc.localDescription }
+				});
+			} else if (sig.type === 'answer') {
+				await peer.pc.setRemoteDescription(sig.sdp);
+				for (const candidate of peer.pending) {
+					await peer.pc.addIceCandidate(candidate).catch(() => {});
+				}
+				peer.pending = [];
+			} else if (sig.type === 'ice') {
+				if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(sig.candidate).catch(() => {});
+				else peer.pending.push(sig.candidate);
+			}
+		} catch (err) {
+			// the other side may have disconnected while we were negotiating
+		}
+	}
+
+	function closeVoicePeer(id) {
+		const peer = state.voice.peers.get(id);
+		if (!peer) return;
+		try { peer.pc.close(); } catch {}
+		if (peer.audio) {
+			peer.audio.pause();
+			peer.audio.srcObject = null;
+			peer.audio.remove();
+		}
+		stopVoiceMeter(String(id));
+		state.voice.peers.delete(id);
+	}
+
+	function startVoiceMeter(key, stream) {
+		try {
+			if (!state.voice.audioCtx) {
+				const AC = window.AudioContext || window.webkitAudioContext;
+				if (!AC) return;
+				state.voice.audioCtx = new AC();
+			}
+			const ctx = state.voice.audioCtx;
+			ctx.resume().catch(() => {});
+			const source = ctx.createMediaStreamSource(stream);
+			const analyser = ctx.createAnalyser();
+			analyser.fftSize = 512;
+			source.connect(analyser);
+			state.voice.analysers.set(key, { source, analyser, data: new Uint8Array(analyser.fftSize) });
+			if (!state.voice.meterTimer) {
+				state.voice.meterTimer = setInterval(updateVoiceSpeaking, 120);
+			}
+		} catch {}
+	}
+
+	function stopVoiceMeter(key) {
+		const entry = state.voice.analysers.get(key);
+		if (!entry) return;
+		try { entry.source.disconnect(); } catch {}
+		state.voice.analysers.delete(key);
+	}
+
+	function updateVoiceSpeaking() {
+		const speaking = new Set();
+		for (const [key, entry] of state.voice.analysers) {
+			entry.analyser.getByteTimeDomainData(entry.data);
+			let sum = 0;
+			for (const v of entry.data) {
+				const d = (v - 128) / 128;
+				sum += d * d;
+			}
+			if (Math.sqrt(sum / entry.data.length) > 0.025) speaking.add(key);
+		}
+		state.voice.speaking = speaking;
+		document.querySelectorAll('[data-voice-user]').forEach(el => {
+			el.classList.toggle('speaking', speaking.has(el.dataset.voiceUser));
+		});
+	}
+
+	function applyVoicePresence(data) {
+		if (!data.channel_id) return;
+		const participants = Array.isArray(data.participants) ? data.participants : [];
+		if (participants.length) state.voiceRooms.set(data.channel_id, participants);
+		else state.voiceRooms.delete(data.channel_id);
+		renderSidebar();
+		if (state.active?.kind === 'voice' && state.active.voiceChannelId === data.channel_id) renderMain();
+	}
+
+	function handleVoiceJoined(data) {
+		if (!data || data.channel_id !== state.voice.channelId) return;
+		state.voice.status = 'joined';
+		for (const p of data.peers || []) {
+			voicePeer(p, true);
+		}
+		renderSidebar();
+		if (state.active?.kind === 'voice') renderMain();
+	}
+
+	function handleVoicePeerJoined(data) {
+		if (!data || !data.participant) return;
+		if (state.voice.status === 'idle' || data.channel_id !== state.voice.channelId) return;
+		voicePeer(data.participant, false);
+	}
+
+	function handleVoicePeerLeft(data) {
+		if (!data || !data.user_id) return;
+		closeVoicePeer(data.user_id);
+	}
+
+	function handleVoiceEvent(data) {
+		switch (data.type) {
+			case 'voice_joined':
+				handleVoiceJoined(data);
+				break;
+			case 'voice_peer_joined':
+				handleVoicePeerJoined(data);
+				break;
+			case 'voice_peer_left':
+				handleVoicePeerLeft(data);
+				break;
+			case 'voice_signal':
+				handleVoiceSignal(data);
+				break;
+			case 'voice_presence':
+				applyVoicePresence(data);
+				break;
+			case 'voice_left':
+				cleanupVoice();
+				renderSidebar();
+				if (state.active?.kind === 'voice') renderMain();
+				break;
+			case 'voice_error':
+				cleanupVoice();
+				renderSidebar();
+				if (state.active?.kind === 'voice') renderMain();
+				toast(data.error || 'could not join voice');
+				break;
+		}
+	}
+
 	function connectWS() {
 		if (state.ws) return;
 		const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -3063,6 +3936,12 @@
 		});
 		ws.addEventListener('close', () => {
 			state.ws = null;
+			if (state.voice.channelId) {
+				cleanupVoice();
+				renderSidebar();
+				if (state.active?.kind === 'voice') renderMain();
+				toast('voice disconnected, meow');
+			}
 			if (state.booted) {
 				const delay = state.wsDelay;
 				state.wsDelay = Math.min(state.wsDelay * 1.5, 10000);
@@ -3076,6 +3955,19 @@
 
 	function handleWS(data) {
 		if (!data || !data.type) return;
+		if (data.type.startsWith('voice_')) {
+			handleVoiceEvent(data);
+			return;
+		}
+		if (data.type === 'server_media') {
+			const srv = findServer(data.server_id);
+			if (srv) {
+				srv.emojis = data.emojis || [];
+				srv.stickers = data.stickers || [];
+				if (activeServer()?.id === srv.id) renderMessages();
+			}
+			return;
+		}
 		if (data.type === 'message') {
 			const msg = data.message;
 			if (!msg) return;
@@ -3200,6 +4092,8 @@
 		if (m) return { type: 'dm', id: Number(m[1]) };
 		m = hash.match(/^#\/channel\/(\d+)$/);
 		if (m) return { type: 'channel', id: Number(m[1]) };
+		m = hash.match(/^#\/voice\/(\d+)$/);
+		if (m) return { type: 'voice', id: Number(m[1]) };
 		m = hash.match(/^#\/invite\/([A-Za-z0-9]+)$/);
 		if (m) return { type: 'invite', code: m[1].toUpperCase() };
 		return { type: 'friends' };
@@ -3219,10 +4113,21 @@
 			openConversation({ kind: 'dm', conversationId: dm.conversation_id, user: dm.user, name: dm.user.username });
 			return;
 		}
+		if (route.type === 'voice') {
+			const found = findVoiceChannel(route.id);
+			if (!found) { goHome(); return; }
+			if (state.active?.kind === 'voice' && state.active.voiceChannelId === route.id) return;
+			openVoiceChannel(found.channel, found.server);
+			return;
+		}
 		if (route.type === 'channel') {
-			if (state.active && state.active.conversationId === route.id) return;
+			if (state.active && state.active.kind === 'channel' && state.active.conversationId === route.id) return;
 			const found = findChannel(route.id);
 			if (!found) { goHome(); return; }
+			if (found.channel.kind === 'voice') {
+				openVoiceChannel(found.channel, found.server);
+				return;
+			}
 			openConversation({
 				kind: 'channel',
 				conversationId: found.channel.conversation_id,

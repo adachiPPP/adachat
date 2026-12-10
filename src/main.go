@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -46,11 +47,17 @@ type App struct {
 	secureCookies bool
 	upgrader      websocket.Upgrader
 
-	msgLimiter     *rateLimiter
-	friendLimiter  *rateLimiter
-	serverLimiter  *rateLimiter
-	searchLimiter  *rateLimiter
-	channelLimiter *rateLimiter
+	msgLimiter      *rateLimiter
+	friendLimiter   *rateLimiter
+	serverLimiter   *rateLimiter
+	searchLimiter   *rateLimiter
+	channelLimiter  *rateLimiter
+	loginLimiter    *rateLimiter
+	registerLimiter *rateLimiter
+
+	voiceMu       sync.Mutex
+	voiceRooms    map[int64]*voiceRoom
+	voiceUserRoom map[int64]int64
 }
 
 func main() {
@@ -90,11 +97,15 @@ func main() {
 		sessionKey:     sessionKey,
 		encKey:         encKey,
 		secureCookies:  strings.HasPrefix(publicURL, "https://"),
-		msgLimiter:     newRateLimiter(),
-		friendLimiter:  newRateLimiter(),
-		serverLimiter:  newRateLimiter(),
-		searchLimiter:  newRateLimiter(),
-		channelLimiter: newRateLimiter(),
+		msgLimiter:      newRateLimiter(),
+		friendLimiter:   newRateLimiter(),
+		serverLimiter:   newRateLimiter(),
+		searchLimiter:   newRateLimiter(),
+		channelLimiter:  newRateLimiter(),
+		loginLimiter:    newRateLimiter(),
+		registerLimiter: newRateLimiter(),
+		voiceRooms:      make(map[int64]*voiceRoom),
+		voiceUserRoom:   make(map[int64]int64),
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  4096,
 			WriteBufferSize: 4096,
@@ -134,6 +145,8 @@ func main() {
 	mux.HandleFunc("GET /auth/callback", a.handleAuthCallback)
 	mux.HandleFunc("GET /auth/logout", a.handleLogout)
 	mux.HandleFunc("POST /auth/logout", a.handleLogout)
+	mux.HandleFunc("POST /api/login", a.handleLocalLogin)
+	mux.HandleFunc("POST /api/register", a.handleRegister)
 	mux.HandleFunc("GET /api/bootstrap", a.auth(a.handleBootstrap))
 	mux.HandleFunc("GET /api/me", a.auth(a.handleMe))
 	mux.HandleFunc("PATCH /api/me", a.auth(a.handlePatchMe))
@@ -160,6 +173,12 @@ func main() {
 	mux.HandleFunc("POST /api/servers/{serverID}/icon", a.auth(a.handleUploadServerIcon))
 	mux.HandleFunc("DELETE /api/servers/{serverID}/icon", a.auth(a.handleDeleteServerIcon))
 	mux.HandleFunc("GET /api/servers/{serverID}/icon", a.auth(a.handleGetServerIcon))
+	mux.HandleFunc("POST /api/servers/{serverID}/emojis", a.auth(a.handleUploadServerEmoji))
+	mux.HandleFunc("DELETE /api/servers/{serverID}/emojis/{emojiID}", a.auth(a.handleDeleteServerEmoji))
+	mux.HandleFunc("GET /api/servers/{serverID}/emojis/{emojiID}", a.auth(a.handleServeServerEmoji))
+	mux.HandleFunc("POST /api/servers/{serverID}/stickers", a.auth(a.handleUploadServerSticker))
+	mux.HandleFunc("DELETE /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleDeleteServerSticker))
+	mux.HandleFunc("GET /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleServeServerSticker))
 	mux.HandleFunc("POST /api/invites/{code}", a.auth(a.handleJoinInvite))
 	mux.HandleFunc("GET /api/conversations/{convID}/messages", a.auth(a.handleGetMessages))
 	mux.HandleFunc("POST /api/conversations/{convID}/messages", a.auth(a.handleSendMessage))

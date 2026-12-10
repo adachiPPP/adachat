@@ -23,7 +23,23 @@
 		pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M5 17h14l-2-5V4H7v8l-2 5Z"/></svg>',
 		reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v4"/><path d="m9 21-6-6 6-6"/><path d="M21 21v-2a4 4 0 0 0-4-4H3"/></svg>',
 		smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>',
-		phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>'
+		phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>',
+		chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+		mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><path d="M12 19v3M8 22h8"/></svg>',
+		headphones: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/></svg>',
+		gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9"/><path d="M7.5 8a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg>',
+		gif: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2.5"/><text x="12" y="15.5" text-anchor="middle" font-size="6" font-weight="700" fill="currentColor" stroke="none" font-family="Arial, sans-serif">GIF</text></svg>',
+		sticker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h8l7-7V6a3 3 0 0 0-3-3Z"/><path d="M14 21v-4a3 3 0 0 1 3-3h4"/><path d="M8 13s1.2 1.5 3 1.5S14 13 14 13"/><path d="M9 9h.01M13 9h.01"/></svg>',
+		inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="m5 5-3 7v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3-7Z"/></svg>',
+		bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 21h4"/></svg>',
+		threads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v10H8l-4 4V4Z"/><path d="M8 8h8M8 11h5"/></svg>',
+		video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>',
+		compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>',
+		nitro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z"/></svg>',
+		shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+		calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+		boost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg>',
+		help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.9 2.9 0 1 1 3.8 2.8c-.7.3-1 1-1 1.7v.3"/><path d="M12 17h.01"/></svg>'
 	};
 
 	const notificationSound = new Audio('/static/notification.wav');
@@ -79,8 +95,13 @@
 		forceScroll: false,
 		draft: '',
 		sending: false,
-		friendsTab: 'all',
+		friendsTab: 'online',
 		friendQuery: '',
+		friendSearch: '',
+		dmSearch: '',
+		memberSearch: '',
+		profileCache: new Map(),
+		profileLoading: new Set(),
 		unread: new Map(),
 		typing: new Map(),
 		typingTimers: new Map(),
@@ -574,13 +595,25 @@
 
 	function renderApp() {
 		root.replaceChildren();
+		const pageTitle = state.active
+			? (state.active.kind === 'dm' ? 'Direct Messages' : (state.active.serverName || 'Friends'))
+			: 'Friends';
+		const titlebar = h('div', { class: 'dc-titlebar' },
+			h('div', { class: 'dc-titlebar-left' }, icon('chat')),
+			h('div', { class: 'dc-titlebar-title' }, pageTitle),
+			h('div', { class: 'dc-window-controls' },
+				h('button', { class: 'dc-window-btn', title: 'Minimize', onclick: () => toast('this is a browser tab, meow :3') }, '—'),
+				h('button', { class: 'dc-window-btn', title: 'Maximize', onclick: () => toast('this is a browser tab, meow :3') }, '□'),
+				h('button', { class: 'dc-window-btn close', title: 'Close', onclick: () => toast('this is a browser tab, silly :3') }, '✕')
+			)
+		);
 		const app = h('div', { class: 'app' },
 			h('aside', { class: 'rail', id: 'rail' }),
 			h('aside', { class: 'sidebar', id: 'sidebar' }),
 			h('main', { class: 'main', id: 'main' }),
 			h('aside', { class: 'members', id: 'members' })
 		);
-		root.append(app);
+		root.append(h('div', { class: 'app-shell' }, titlebar, app));
 		renderRail();
 		renderSidebar();
 		renderMain();
@@ -592,11 +625,13 @@
 		if (!rail) return;
 		rail.replaceChildren();
 		const srv = activeServer();
-		rail.append(h('button', {
+		const home = h('button', {
 			class: 'rail-btn home' + (!srv ? ' active' : ''),
 			title: 'Direct Messages',
 			onclick: goHome
-		}, icon('chat')));
+		}, icon('chat'));
+		if (!srv) home.append(h('span', { class: 'rail-pill' }));
+		rail.append(h('div', { class: 'rail-home' }, home));
 		rail.append(h('div', { class: 'rail-sep' }));
 		for (const server of state.servers) {
 			const iconEl = server.icon_url
@@ -607,12 +642,12 @@
 				title: server.name,
 				onclick: () => openServer(server)
 			}, iconEl);
+			if (srv && srv.id === server.id) btn.append(h('span', { class: 'rail-pill' }));
 			if (server.channels.some(c => state.unread.has(c.conversation_id))) {
 				btn.append(h('span', { class: 'rail-unread' }));
 			}
 			rail.append(btn);
 		}
-		rail.append(h('div', { class: 'rail-sep' }));
 		rail.append(h('button', {
 			class: 'rail-btn add',
 			title: 'Add a server',
@@ -625,21 +660,56 @@
 		if (!sb) return;
 		const scrollTop = sb.querySelector('.sidebar-scroll')?.scrollTop || 0;
 		sb.replaceChildren();
-		const scroll = h('div', { class: 'sidebar-scroll' });
-		sb.append(scroll, userPanel());
 		const srv = activeServer();
+		const top = h('div', { class: 'sidebar-top' + (srv ? ' server-top' : '') });
+		const scroll = h('div', { class: 'sidebar-scroll' });
+		sb.append(top, scroll, userPanel());
+
 		if (srv) {
-			const gear = (srv.role === 'owner' || srv.role === 'admin')
-				? h('button', {
-					class: 'icon-btn',
-					title: 'Server settings',
-					onclick: () => openServerSettings(srv)
-				}, icon('settings'))
-				: null;
-			scroll.append(h('div', { class: 'server-header' },
-				h('span', { class: 'name' }, srv.name),
-				h('span', { class: 'header-actions' }, h('span', { class: 'role' }, srv.role), gear)
+			top.append(h('button', {
+				class: 'server-header',
+				title: 'Server menu',
+				onclick: () => openServerMenu(srv)
+			}, h('span', { class: 'name' }, srv.name), icon('chevron', 'chevron')));
+
+			scroll.append(h('div', {
+				class: 'boost-card',
+				onclick: () => toast('server boosts are not in adachat yet :3')
+			},
+				h('div', { class: 'boost-head' },
+					h('span', {}, 'Boost Goal'),
+					h('span', { class: 'boost-count' }, '0 / 14')
+				),
+				h('div', { class: 'boost-bar' }, h('span', { class: 'boost-fill' })),
+				h('div', { class: 'boost-sub' }, 'Level 0')
 			));
+			const menu = h('div', { class: 'server-menu' },
+				serverMenuItem('calendar', 'Events', () => toast('Events are not in adachat yet :3')),
+				serverMenuItem('threads', 'Channels & Roles', () => openServerSettings(srv)),
+				serverMenuItem('users', 'Members', () => openServerSettings(srv)),
+				serverMenuItem('boost', 'Server Boosts', () => toast('Server boosts are not in adachat yet :3'))
+			);
+			scroll.append(menu);
+
+			const canManage = srv.role === 'owner' || srv.role === 'admin';
+			const channelList = h('div', { class: 'channel-list' });
+			const chevron = icon('chevron', 'category-chevron');
+			const category = h('button', {
+				class: 'channel-category',
+				onclick: () => {
+					channelList.classList.toggle('collapsed');
+					chevron.classList.toggle('collapsed');
+				}
+			}, chevron, h('span', {}, 'Text Channels'));
+			const categoryRow = h('div', { class: 'channel-category-row' }, category,
+				canManage ? h('button', {
+					class: 'category-add',
+					title: 'Create channel',
+					onclick: () => channelModal(srv)
+				}, icon('plus')) : null
+			);
+			scroll.append(categoryRow, channelList);
+
 			for (const ch of srv.channels) {
 				const active = state.active && state.active.conversationId === ch.conversation_id;
 				const row = h('button', {
@@ -652,81 +722,124 @@
 						serverId: srv.id,
 						serverName: srv.name
 					})
-				}, h('span', { class: 'hash' }, '#'), h('span', { class: 'name' }, ch.name));
+				}, h('span', { class: 'channel-icon' }, '#'), h('span', { class: 'name' }, ch.name));
 				if (state.unread.has(ch.conversation_id)) row.append(h('span', { class: 'badge dot' }));
-				scroll.append(row);
+				channelList.append(row);
 			}
-			if (srv.role === 'owner' || srv.role === 'admin') {
-				scroll.append(h('button', {
-					class: 'side-item',
-					onclick: () => channelModal(srv)
-				}, icon('plus'), 'Add channel'));
-			}
-			scroll.append(h('div', { class: 'sidebar-section' },
-				h('button', {
-					class: 'sidebar-invite',
-					onclick: () => inviteModal(srv)
-				}, icon('users'), 'Invite people', h('code', {}, srv.invite_code))
-			));
+			scroll.append(h('button', {
+				class: 'invite-row',
+				onclick: () => inviteModal(srv)
+			}, icon('users'), h('span', {}, 'Invite people'), h('span', { class: 'invite-code' }, srv.invite_code)));
 		} else {
+			const searchInput = h('input', {
+				type: 'text',
+				placeholder: 'Find or start a conversation',
+				autocomplete: 'off',
+				value: state.dmSearch || ''
+			});
+			searchInput.addEventListener('input', () => {
+				state.dmSearch = searchInput.value;
+				const q = searchInput.value.trim().toLowerCase();
+				sb.querySelectorAll('.dm-row').forEach(row => {
+					row.classList.toggle('hidden', q && !(row.dataset.search || '').includes(q));
+				});
+			});
+			top.append(h('div', { class: 'sidebar-search' }, icon('search'), searchInput));
+
 			const friendsActive = !state.active;
 			scroll.append(h('button', {
-				class: 'side-item' + (friendsActive && state.friendsTab !== 'add' ? ' active' : ''),
-				onclick: () => { state.friendsTab = 'all'; goHome(); }
-			}, icon('users'), 'Friends', state.requests.length ? h('span', { class: 'badge' }, String(state.requests.length)) : null));
-			scroll.append(h('button', {
-				class: 'side-item',
-				onclick: () => { state.friendsTab = 'add'; goHome(); }
-			}, icon('search'), 'Add friend'));
-			scroll.append(h('div', { class: 'sidebar-section' },
-				h('div', { class: 'sidebar-title' }, 'Direct Messages')
-			));
+				class: 'side-item' + (friendsActive ? ' active' : ''),
+				onclick: () => { state.friendsTab = 'online'; goHome(); }
+			}, icon('users'), h('span', { class: 'label' }, 'Friends'), state.requests.length ? h('span', { class: 'badge' }, String(state.requests.length)) : null));
+			scroll.append(stubNav('nitro', 'Nitro Home'));
+			scroll.append(stubNav('shop', 'Shop'));
+			scroll.append(stubNav('compass', 'Quests'));
+
+			const dmHeader = h('div', { class: 'sidebar-title dm-title' },
+				h('span', {}, 'Direct Messages'),
+				h('button', { class: 'title-add', title: 'Add friend', onclick: () => { state.friendsTab = 'add'; goHome(); } }, icon('plus'))
+			);
+			scroll.append(dmHeader);
 			for (const dm of state.dms) {
 				const active = state.active && state.active.conversationId === dm.conversation_id;
+				const name = h('div', { class: 'dm-name' }, displayName(dm.user));
+				if (dm.user.nameplate) name.style.color = dm.user.nameplate;
 				const row = h('button', {
 					class: 'dm-row' + (active ? ' active' : ''),
+					dataset: { search: `${displayName(dm.user)} ${dm.user.username}`.toLowerCase() },
 					onclick: () => openConversation({ kind: 'dm', conversationId: dm.conversation_id, user: dm.user, name: dm.user.username })
-				}, avatar(dm.user, 28), h('span', { class: 'name' }, displayName(dm.user)));
+				}, avatar(dm.user, 32),
+					h('div', { class: 'dm-meta' }, name, h('div', { class: 'dm-sub' }, statusLabel(statusFor(dm.user.id))))
+				);
+				if (state.dmSearch && !row.dataset.search.includes(state.dmSearch.trim().toLowerCase())) row.classList.add('hidden');
 				const n = state.unread.get(dm.conversation_id) || 0;
 				if (n > 0) row.append(h('span', { class: 'badge' }, n > 9 ? '9+' : String(n)));
 				scroll.append(row);
 			}
 		}
+
 		const newScroll = sb.querySelector('.sidebar-scroll');
 		if (newScroll) newScroll.scrollTop = scrollTop;
 	}
 
+	function stubNav(iconName, label) {
+		return h('button', {
+			class: 'side-item dc-stub',
+			onclick: () => toast(`${label} is just a visual placeholder for now :3`)
+		}, icon(iconName), h('span', { class: 'label' }, label));
+	}
+
+	function serverMenuItem(iconName, label, onClick) {
+		return h('button', { class: 'server-menu-item', onclick: onClick }, icon(iconName), h('span', {}, label));
+	}
+
 	function userPanel() {
 		if (!state.me) return h('div');
-		const av = avatar(state.me, 30);
+		const av = avatar(state.me, 32);
 		av.classList.add('clickable');
 		av.addEventListener('click', () => openProfile(state.me.id));
 		const userName = h('div', { class: 'user-name' }, displayName(state.me));
 		if (state.me.nameplate) userName.style.color = state.me.nameplate;
-		const meta = h('div', { class: 'user-meta clickable' },
+		const meta = h('div', { class: 'user-meta clickable', onclick: () => openProfile(state.me.id) },
 			userName,
 			h('div', { class: 'user-tag' }, '@' + state.me.username)
 		);
-		meta.addEventListener('click', () => openProfile(state.me.id));
 		return h('div', { class: 'user-panel' },
 			av,
 			meta,
-			h('button', {
-				class: 'icon-btn',
-				title: 'User settings',
-				onclick: () => openUserSettings('profile')
-			}, icon('settings')),
-			h('button', {
-				class: 'icon-btn status-btn',
-				title: 'Set status',
-				onclick: openStatusMenu
-			}, h('span', { class: statusDotClass(state.myStatus) })),
-			h('button', {
-				class: 'icon-btn',
-				title: 'Log out',
-				onclick: () => { window.location.href = '/auth/logout'; }
-			}, icon('logout'))
+			h('div', { class: 'user-actions' },
+				h('button', {
+					class: 'user-icon',
+					title: 'Mute (visual only)',
+					onclick: () => toast('voice chat is not in adachat yet :3')
+				}, icon('mic')),
+				h('button', {
+					class: 'user-icon',
+					title: 'Deafen (visual only)',
+					onclick: () => toast('voice chat is not in adachat yet :3')
+				}, icon('headphones')),
+				h('button', {
+					class: 'user-icon',
+					title: 'User settings',
+					onclick: () => openUserSettings('profile')
+				}, icon('settings'))
+			)
 		);
+	}
+
+	function openServerMenu(srv) {
+		const canManage = srv.role === 'owner' || srv.role === 'admin';
+		const body = h('div', { class: 'server-menu-modal' },
+			h('button', { class: 'server-menu-row', onclick: () => { m.close(); inviteModal(srv); } }, icon('users'), 'Invite people'),
+			canManage ? h('button', { class: 'server-menu-row', onclick: () => { m.close(); openServerSettings(srv); } }, icon('settings'), 'Server settings') : null,
+			canManage ? h('button', { class: 'server-menu-row', onclick: () => { m.close(); channelModal(srv); } }, icon('plus'), 'Create channel') : null
+		);
+		const m = showModal({
+			title: srv.name,
+			subtitle: 'Server menu',
+			body,
+			actions: [{ label: 'Close', onClick: () => m.close() }]
+		});
 	}
 
 	function renderMain() {
@@ -748,24 +861,25 @@
 		const active = state.active;
 		const channel = active.kind === 'channel';
 		const srv = activeServer();
-		const sub = channel
-			? [active.topic, srv ? srv.name : '', srv ? srv.members.length + ' members' : ''].filter(Boolean).join(' · ')
-			: statusLabel(statusFor(active.user.id));
-
-		const dmAvatar = !channel ? avatar(active.user, 30, { status: false }) : null;
+		const dmAvatar = !channel ? avatar(active.user, 28, { status: false }) : null;
 		if (dmAvatar) {
 			dmAvatar.classList.add('clickable');
 			dmAvatar.addEventListener('click', () => openProfile(active.user.id));
 		}
 		const titleEl = h('div', { class: 'chat-title' },
-			channel ? h('span', { class: 'symbol' }, '#') : null,
-			channel ? active.name : '@' + displayName(active.user)
+			channel ? h('span', { class: 'channel-hash' }, '#') : null,
+			channel ? active.name : displayName(active.user)
 		);
 		if (!channel) {
 			titleEl.classList.add('clickable');
 			if (active.user.nameplate) titleEl.style.color = active.user.nameplate;
 			titleEl.addEventListener('click', () => openProfile(active.user.id));
 		}
+		const headerAction = (iconName, title, onClick) => h('button', {
+			class: 'chat-header-icon',
+			title,
+			onclick: onClick
+		}, icon(iconName));
 		const header = h('div', { class: 'chat-header' },
 			h('button', {
 				class: 'icon-btn mobile-toggle',
@@ -773,12 +887,22 @@
 				onclick: () => document.getElementById('sidebar')?.classList.toggle('open')
 			}, icon('menu')),
 			dmAvatar,
-			h('div', { class: 'grow' }, titleEl, h('div', { class: 'chat-sub' }, sub)),
-			h('button', {
-				class: 'icon-btn',
-				title: 'Pinned messages',
-				onclick: openPinned
-			}, icon('pin'))
+			titleEl,
+			h('div', { class: 'chat-header-actions' },
+				channel
+					? headerAction('threads', 'Threads', () => toast('threads are not in adachat yet :3'))
+					: headerAction('phone', 'Start Voice Call', () => toast('voice chat is not in adachat yet :3')),
+				channel
+					? headerAction('bell', 'Notification Settings', () => toast('notification settings are not in adachat yet :3'))
+					: headerAction('video', 'Start Video Call', () => toast('video chat is not in adachat yet :3')),
+				headerAction('pin', 'Pinned Messages', openPinned),
+				headerAction('users', channel ? 'Member List' : 'Profile', () => {
+					if (channel) document.getElementById('members')?.scrollIntoView({ behavior: 'smooth' });
+					else openProfile(active.user.id);
+				}),
+				headerAction('search', 'Search', () => toast('search is not in adachat yet :3')),
+				channel ? null : headerAction('inbox', 'Inbox', () => toast('inbox is not in adachat yet :3'))
+			)
 		);
 
 		const isEditing = !!state.editingMessage;
@@ -845,19 +969,33 @@
 		renderPendingFiles(pending);
 		const fileInput = h('input', { type: 'file', multiple: true, class: 'attach-input' });
 		const attach = isEditing ? null : h('label', {
-			class: 'icon-btn attach-btn',
+			class: 'attach-btn',
 			title: 'Upload files (50MB total, 5 max)',
 			'aria-label': 'Attach files'
-		}, fileInput, icon('paperclip'));
+		}, fileInput, icon('plus'));
 		fileInput.addEventListener('change', () => {
 			addPendingFiles([...fileInput.files]);
 			fileInput.value = '';
 			renderPendingFiles(pending);
 		});
+		const composerAction = (iconName, title) => h('button', {
+			class: 'composer-action',
+			type: 'button',
+			title,
+			onclick: () => toast(`${title} is not in adachat yet :3`)
+		}, icon(iconName));
 		const form = h('form', {
 			class: 'composer',
 			onsubmit: e => { e.preventDefault(); sendMessage(); }
-		}, attach, ta, h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send')));
+		}, attach, ta,
+			h('div', { class: 'composer-actions' },
+				composerAction('smile', 'Emoji'),
+				composerAction('gift', 'Gift'),
+				composerAction('gif', 'GIF'),
+				composerAction('sticker', 'Stickers'),
+				h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send'))
+			)
+		);
 		setTimeout(() => autoGrow(ta), 0);
 
 		return h('div', { class: 'chat' },
@@ -1318,44 +1456,72 @@
 	function buildFriends() {
 		const pending = state.requests.length;
 		const tabs = [
-			['all', 'All', 0],
 			['online', 'Online', 0],
-			['pending', 'Pending', pending],
-			['add', 'Add Friend', 0]
+			['all', 'All', 0],
+			['pending', 'Pending', pending]
 		];
+		const listHost = h('div', { class: 'friends-list-host' });
+		const paintBody = () => {
+			listHost.replaceChildren();
+			if (state.friendsTab === 'pending') listHost.append(renderPending());
+			else if (state.friendsTab === 'add') listHost.append(renderAddFriend());
+			else listHost.append(renderFriendList(state.friendsTab === 'online'));
+		};
+		const searchInput = h('input', {
+			type: 'text',
+			placeholder: 'Search',
+			autocomplete: 'off',
+			value: state.friendSearch || ''
+		});
+		searchInput.addEventListener('input', () => {
+			state.friendSearch = searchInput.value;
+			paintBody();
+		});
+		const showSearch = state.friendsTab === 'online' || state.friendsTab === 'all';
 		const header = h('div', { class: 'friends-header' },
-			h('div', { class: 'chat-header', style: 'height:auto;padding:0 0 4px;border:0;background:transparent;backdrop-filter:none' },
+			h('div', { class: 'friends-top' },
 				h('button', {
 					class: 'icon-btn mobile-toggle',
 					title: 'Channels',
 					onclick: () => document.getElementById('sidebar')?.classList.toggle('open')
 				}, icon('menu')),
-				h('div', { class: 'grow' },
-					h('h1', {}, 'Friends'),
-					h('p', {}, 'your friends are all here')
-				)
-			),
-			h('div', { class: 'tabs' }, ...tabs.map(([id, label, count]) =>
+				h('h1', {}, 'Friends'),
+				h('span', { class: 'friends-divider' }),
+				h('div', { class: 'friends-tabs' }, ...tabs.map(([id, label, count]) =>
+					h('button', {
+						class: 'friends-tab' + (state.friendsTab === id ? ' active' : ''),
+						onclick: () => { state.friendsTab = id; renderMain(); }
+					}, label, count ? h('span', { class: 'badge' }, String(count)) : null)
+				)),
 				h('button', {
-					class: 'tab' + (state.friendsTab === id ? ' active' : ''),
-					onclick: () => { state.friendsTab = id; renderMain(); }
-				}, label, count ? h('span', { class: 'badge' }, String(count)) : null)
-			))
+					class: 'add-friend-btn' + (state.friendsTab === 'add' ? ' active' : ''),
+					onclick: () => { state.friendsTab = 'add'; renderMain(); }
+				}, 'Add Friend')
+			),
+			showSearch ? h('div', { class: 'friends-search' },
+				h('div', { class: 'search-field' }, icon('search'), searchInput)
+			) : null
 		);
 		const body = h('div', { class: 'friends-body' });
-		if (state.friendsTab === 'pending') {
-			body.append(renderPending());
-		} else if (state.friendsTab === 'add') {
-			body.append(renderAddFriend());
-		} else {
-			body.append(renderFriendList(state.friendsTab === 'online'));
-		}
+		body.append(listHost);
+		paintBody();
 		return h('div', { class: 'friends' }, header, body);
 	}
 
 	function renderFriendList(onlineOnly) {
-		const list = state.friends.filter(f => !onlineOnly || isOnline(f.id));
+		const q = (state.friendSearch || '').trim().toLowerCase();
+		const list = state.friends.filter(f => {
+			if (onlineOnly && !isOnline(f.id)) return false;
+			if (!q) return true;
+			return displayName(f).toLowerCase().includes(q) || f.username.toLowerCase().includes(q);
+		});
 		if (list.length === 0) {
+			if (q) {
+				return h('div', { class: 'empty' },
+					h('h3', {}, 'No friends match your search'),
+					h('p', {}, 'Try a different name.')
+				);
+			}
 			if (onlineOnly) {
 				return h('div', { class: 'empty' },
 					h('h3', {}, 'Nobody online'),
@@ -1366,28 +1532,83 @@
 				h('h3', {}, 'go to "add friends" to send a friend req to someone!')
 			);
 		}
-		const wrap = h('div');
-		wrap.append(h('div', { class: 'section-label' }, onlineOnly ? 'Online' : 'All friends'));
+		const wrap = h('div', { class: 'friends-list' });
+		wrap.append(h('div', { class: 'friends-section-title' }, onlineOnly ? `Online — ${list.length}` : `All Friends — ${list.length}`));
 		for (const f of list) {
-			const av = avatar(f, 40);
+			const av = avatar(f, 32);
 			av.classList.add('clickable');
 			av.addEventListener('click', () => openProfile(f.id));
 			const fname = h('div', { class: 'friend-name' }, displayName(f));
 			if (f.nameplate) fname.style.color = f.nameplate;
 			const info = h('div', { class: 'friend-info clickable' },
 				fname,
-				h('div', { class: 'friend-tag' }, '@' + f.username + ' · ', h('span', { dataset: { friendStatus: String(f.id) } }, statusLabel(statusFor(f.id))))
+				h('div', { class: 'friend-tag' }, statusLabel(statusFor(f.id)))
 			);
 			info.addEventListener('click', () => openProfile(f.id));
-			wrap.append(h('div', { class: 'friend-row' },
+			const messageBtn = h('button', {
+				class: 'friend-action',
+				title: 'Message',
+				onclick: e => { e.stopPropagation(); openDMWith(f); }
+			}, icon('chat'));
+			const moreBtn = h('button', {
+				class: 'friend-action',
+				title: 'More',
+				onclick: e => { e.stopPropagation(); openFriendMenu(e, f); }
+			}, icon('more'));
+			const row = h('div', { class: 'friend-row' },
 				av,
 				info,
-				h('div', { class: 'friend-actions' },
-					h('button', { class: 'btn primary small', onclick: () => openDMWith(f) }, 'Message')
-				)
-			));
+				h('div', { class: 'friend-actions' }, messageBtn, moreBtn)
+			);
+			row.addEventListener('click', () => openProfile(f.id));
+			wrap.append(row);
 		}
 		return wrap;
+	}
+
+	function openFriendMenu(e, friend) {
+		closeContextMenus();
+		const menu = h('div', { class: 'context-menu' });
+		const items = [
+			{ label: 'Message', icon: 'chat', onClick: () => openDMWith(friend) },
+			{ label: 'View Profile', icon: 'users', onClick: () => openProfile(friend.id) },
+			{ label: 'Remove Friend', icon: 'trash', danger: true, onClick: () => confirmRemoveFriend(friend) }
+		];
+		for (const item of items) {
+			const btn = h('button', { class: 'context-item' + (item.danger ? ' danger' : '') },
+				icon(item.icon), h('span', {}, item.label));
+			btn.addEventListener('click', ev => {
+				ev.stopPropagation();
+				closeContextMenus();
+				item.onClick();
+			});
+			menu.append(btn);
+		}
+		menu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - 220)) + 'px';
+		menu.style.top = Math.max(8, Math.min(e.clientY, window.innerHeight - 160)) + 'px';
+		document.body.append(menu);
+		setTimeout(() => document.addEventListener('click', closeContextMenus, { once: true }), 0);
+	}
+
+	function confirmRemoveFriend(friend) {
+		const modal = showModal({
+			title: 'Remove Friend',
+			subtitle: displayName(friend),
+			body: h('p', { class: 'modal-sub' }, `Remove ${displayName(friend)} from your friends?`),
+			actions: [
+				{ label: 'Cancel', onClick: () => modal.close() },
+				{ label: 'Remove', class: 'danger', onClick: async () => {
+					try {
+						await api('/api/friends/' + friend.id, { method: 'DELETE' });
+						modal.close();
+						await refreshBootstrap();
+						toast('Friend removed', 'ok');
+					} catch (err) {
+						toast(err.message);
+					}
+				} }
+			]
+		});
 	}
 
 	function renderPending() {
@@ -1555,6 +1776,7 @@
 			toast('This server has no channels yet');
 			return;
 		}
+		state.memberSearch = '';
 		openConversation({
 			kind: 'channel',
 			conversationId: ch.conversation_id,
@@ -1579,39 +1801,207 @@
 	function renderMembers() {
 		const el = document.getElementById('members');
 		if (!el) return;
-		const srv = activeServer();
-		const app = document.querySelector('.app');
-		if (!srv) {
-			el.replaceChildren();
-			el.classList.add('hidden');
-			app?.classList.add('no-members');
+		el.replaceChildren();
+		el.classList.remove('hidden');
+		document.querySelector('.app')?.classList.remove('no-members');
+		if (!state.active) {
+			renderActiveNow(el);
 			return;
 		}
-		app?.classList.remove('no-members');
-		el.classList.remove('hidden');
-		el.replaceChildren();
+		if (state.active.kind === 'dm') {
+			renderDMProfile(el);
+			return;
+		}
+		renderServerMembers(el);
+	}
+
+	function renderActiveNow(el) {
+		el.append(h('div', { class: 'right-panel-header' },
+			h('span', {}, 'Active Now'),
+			h('button', { class: 'right-panel-icon', title: 'Help', onclick: () => toast('active now is mostly visual for now :3') }, icon('help'))
+		));
+		const online = state.friends.filter(f => isOnline(f.id));
+		if (online.length === 0) {
+			el.append(h('div', { class: 'active-empty' },
+				h('div', { class: 'active-empty-title' }, 'It’s quiet right now'),
+				h('p', {}, 'When your friends come online, they’ll show up here :3')
+			));
+			return;
+		}
+		const list = h('div', { class: 'active-now-list' });
+		for (const f of online.slice(0, 10)) {
+			const activeName = h('div', { class: 'active-card-name' }, displayName(f));
+			if (f.nameplate) activeName.style.color = f.nameplate;
+			const card = h('div', { class: 'active-card clickable' },
+				avatar(f, 40),
+				h('div', { class: 'active-card-info' },
+					activeName,
+					h('div', { class: 'active-card-sub' }, statusLabel(statusFor(f.id)))
+				),
+				h('button', {
+					class: 'active-card-message',
+					title: 'Message',
+					onclick: e => { e.stopPropagation(); openDMWith(f); }
+				}, icon('chat'))
+			);
+			card.addEventListener('click', () => openProfile(f.id));
+			list.append(card);
+		}
+		el.append(list);
+	}
+
+	function renderDMProfile(el) {
+		const user = state.active.user;
+		const cacheKey = 'user:' + user.id;
+		if (!state.profileCache.has(cacheKey) && !state.profileLoading.has(cacheKey)) {
+			state.profileLoading.add(cacheKey);
+			api('/api/users/' + user.id)
+				.then(p => state.profileCache.set(cacheKey, p))
+				.catch(() => state.profileCache.set(cacheKey, null))
+				.finally(() => {
+					state.profileLoading.delete(cacheKey);
+					if (state.active?.kind === 'dm' && state.active.user.id === user.id) renderMembers();
+				});
+		}
+		const p = state.profileCache.get(cacheKey) || user;
+		const status = statusFor(user.id);
+		const name = h('div', { class: 'dm-profile-name' }, displayName(p));
+		if (p.nameplate) name.style.color = p.nameplate;
+		const badgeRow = h('div', { class: 'dm-profile-badges' });
+		const mobileBadge = h('span', {
+			class: 'dm-badge dm-mobile-badge' + (state.mobile.has(user.id) ? '' : ' hidden'),
+			title: 'On mobile',
+			dataset: { userMobile: String(user.id) }
+		}, icon('phone'));
+		badgeRow.append(mobileBadge);
+		const roles = [];
+		if (p.custom_role) {
+			roles.push(h('span', {
+				class: 'role-badge',
+				style: `color:${p.custom_role.color};border-color:${p.custom_role.color}55;background:${p.custom_role.color}14`
+			}, p.custom_role.name));
+		}
+		if (p.server_role) {
+			roles.push(h('span', { class: 'role-badge system-role' },
+				p.server_role === 'owner' ? 'Owner' : p.server_role === 'admin' ? 'Admin' : p.server_role === 'mod' ? 'Moderator' : 'Member'));
+		}
+		const card = h('div', { class: 'dm-profile-card' },
+			h('div', { class: 'dm-profile-banner', style: profileBannerStyle(p, state.mySettings) }),
+			h('div', { class: 'dm-profile-body' },
+				h('div', { class: 'dm-profile-avatar' }, avatar(p, 80)),
+				name,
+				h('div', { class: 'dm-profile-handle' }, '@' + p.username),
+				h('div', { class: 'dm-profile-status' },
+					h('span', { class: statusDotClass(status) }),
+					h('span', {}, statusLabel(status)),
+					h('span', { class: 'dm-profile-dot' }, '•'),
+					h('span', {}, state.mobile.has(user.id) ? 'Mobile' : 'Desktop')
+				),
+				badgeRow,
+				h('div', { class: 'dm-profile-divider' }),
+				h('div', { class: 'dm-profile-section' },
+					h('div', { class: 'dm-profile-section-title' }, 'About Me'),
+					h('p', {}, p.bio || 'This user hasn’t written a bio yet.')
+				),
+				roles.length ? h('div', { class: 'dm-profile-section' },
+					h('div', { class: 'dm-profile-section-title' }, 'Roles'),
+					h('div', { class: 'profile-roles' }, ...roles)
+				) : null
+			),
+			h('div', { class: 'dm-profile-footer' },
+				h('button', { class: 'btn primary full', onclick: () => openProfile(user.id) }, 'View Full Profile')
+			)
+		);
+		el.append(card);
+	}
+
+	function renderServerMembers(el) {
+		const srv = activeServer();
+		if (!srv) return;
+		const search = h('input', {
+			type: 'text',
+			placeholder: `Search ${srv.name}`,
+			autocomplete: 'off',
+			value: state.memberSearch || ''
+		});
+		const applyFilter = () => {
+			const q = search.value.trim().toLowerCase();
+			state.memberSearch = search.value;
+			el.querySelectorAll('.member-group').forEach(group => {
+				let visible = 0;
+				group.querySelectorAll('.member-row').forEach(row => {
+					const show = !q || (row.dataset.search || '').includes(q);
+					row.classList.toggle('hidden', !show);
+					if (show) visible++;
+				});
+				group.classList.toggle('hidden', visible === 0);
+			});
+		};
+		search.addEventListener('input', applyFilter);
+		el.append(h('div', { class: 'right-panel-header member-panel-header' },
+			h('div', { class: 'member-search' }, icon('search'), search)
+		));
 		const online = srv.members.filter(m => isOnline(m.id));
 		const offline = srv.members.filter(m => !isOnline(m.id));
-		el.append(h('div', { class: 'members-title' }, `Online — ${online.length}`));
-		for (const m of online) el.append(memberRow(m, srv));
-		if (offline.length) {
-			el.append(h('div', { class: 'members-title', style: 'margin-top:14px' }, `Offline — ${offline.length}`));
-			for (const m of offline) el.append(memberRow(m, srv));
+		const groups = new Map();
+		for (const m of online) {
+			const label = m.role_name || (m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : m.role === 'mod' ? 'Moderator' : 'Online');
+			const color = m.role_color || (m.role === 'owner' ? '#60a5fa' : m.role === 'admin' ? '#c4b5fd' : m.role === 'mod' ? '#fbbf24' : '#949ba4');
+			if (!groups.has(label)) groups.set(label, { label, color, members: [] });
+			groups.get(label).members.push(m);
 		}
+		el.append(h('div', { class: 'members-title' }, `Online — ${online.length}`));
+		const sysOrder = new Map([['Owner', 0], ['Admin', 1], ['Moderator', 2]]);
+		const roleOrder = new Map((srv.roles || []).map((role, index) => [role.name, index]));
+		const sortedGroups = [...groups.values()].sort((a, b) => {
+			const rank = group => {
+				if (sysOrder.has(group.label)) return sysOrder.get(group.label);
+				if (group.label === 'Online') return 10000;
+				return 100 + (roleOrder.get(group.label) ?? 1000);
+			};
+			return rank(a) - rank(b);
+		});
+		for (const group of sortedGroups) {
+			const groupEl = h('div', { class: 'member-group' },
+				h('div', { class: 'member-group-title' },
+					h('span', { class: 'member-group-dot', style: `background:${group.color}` }),
+					h('span', {}, `${group.label} — ${group.members.length}`)
+				),
+				...group.members.map(m => memberRow(m, srv))
+			);
+			el.append(groupEl);
+		}
+		if (offline.length) {
+			const offlineGroup = h('div', { class: 'member-group member-group-offline' },
+				h('div', { class: 'member-group-title' }, `Offline — ${offline.length}`),
+				...offline.map(m => memberRow(m, srv))
+			);
+			el.append(offlineGroup);
+		}
+		applyFilter();
 	}
 
 	function memberRow(m, srv) {
 		const online = isOnline(m.id);
 		const sysColor = m.role === 'owner' ? '#60a5fa' : m.role === 'admin' ? '#c4b5fd' : m.role === 'mod' ? '#fbbf24' : '';
-		const roleName = m.role_name || (m.role === 'owner' ? 'Owner' : m.role === 'admin' ? 'Admin' : m.role === 'mod' ? 'Mod' : '');
 		const roleColor = m.role_color || sysColor;
 		const name = h('span', { class: 'name' }, displayName(m));
 		const c = nameColor(m, roleColor);
 		if (c) name.style.color = c;
-		const row = h('div', { class: 'member clickable' + (online ? '' : ' offline') },
-			avatar(m, 30),
-			name,
-			roleName ? h('span', { class: 'role-badge', style: `color:${roleColor};border-color:${roleColor}55;background:${roleColor}14` }, roleName) : null
+		const mobile = h('span', {
+			class: 'member-mobile' + (state.mobile.has(m.id) ? '' : ' hidden'),
+			title: 'On mobile',
+			dataset: { userMobile: String(m.id) }
+		}, icon('phone'));
+		const row = h('div', {
+			class: 'member-row clickable' + (online ? '' : ' offline'),
+			dataset: { search: `${displayName(m)} ${m.username}`.toLowerCase() }
+		},
+			avatar(m, 32),
+			h('div', { class: 'member-copy' },
+				h('div', { class: 'member-name-line' }, name, mobile),
+				h('div', { class: 'member-sub' }, online ? statusLabel(statusFor(m.id)) : 'Offline')
+			)
 		);
 		row.addEventListener('click', () => openProfile(m.id, srv.id));
 		return row;
@@ -1657,15 +2047,6 @@
 		try {
 			const q = serverID ? `?server_id=${serverID}` : '';
 			const p = await api(`/api/users/${userID}${q}`);
-			const themeA = p.theme_a || p.banner || '#2563eb';
-			const themeB = p.theme_b || '#0b1220';
-			const cardBackground = `linear-gradient(180deg, rgba(5,8,13,.10), rgba(5,8,13,.58)), linear-gradient(135deg, ${themeA}, ${themeB} 95%)`;
-			const bannerStyle = p.banner_url
-				? `background-image:url(${p.banner_url});background-size:cover;background-position:center`
-				: 'background:transparent';
-			const banner = h('div', { class: 'profile-banner', style: bannerStyle });
-			const av = avatar(p, 82);
-			av.classList.add('profile-avatar');
 			const status = statusFor(p.id);
 			const roles = [];
 			if (p.custom_role) {
@@ -1676,30 +2057,47 @@
 			}
 			if (p.server_role) {
 				roles.push(h('span', { class: 'role-badge system-role' },
-					p.server_role === 'owner' ? 'Owner' : p.server_role === 'admin' ? 'Admin' : 'Member'));
+					p.server_role === 'owner' ? 'Owner' : p.server_role === 'admin' ? 'Admin' : p.server_role === 'mod' ? 'Moderator' : 'Member'));
 			}
+			const mobileBadge = state.mobile.has(p.id)
+				? h('span', { class: 'profile-mobile-badge', title: 'On mobile' }, icon('phone'))
+				: null;
+			const profileName = h('h2', { class: 'profile-name' }, displayName(p));
+			if (p.nameplate) profileName.style.color = p.nameplate;
 			const actions = h('div', { class: 'profile-actions' });
 			const closeBtn = h('button', {
 				class: 'profile-close icon-btn',
 				title: 'Close',
 				onclick: () => close()
 			}, icon('x'));
-			const profileName = h('h2', { class: 'profile-name' }, displayName(p));
-			if (p.nameplate) profileName.style.color = p.nameplate;
-			const card = h('div', { class: 'modal profile-modal', style: `background:${cardBackground}` },
-				banner,
-				closeBtn,
+			const card = h('div', { class: 'modal profile-modal dc-profile-modal' },
+				h('div', { class: 'profile-hero' },
+					h('div', { class: 'profile-banner', style: profileBannerStyle(p, state.mySettings) }),
+					closeBtn,
+					h('div', { class: 'profile-avatar-wrap' }, avatar(p, 88))
+				),
 				h('div', { class: 'profile-body' },
-					av,
-					profileName,
+					h('div', { class: 'profile-name-row' }, profileName, mobileBadge),
 					h('div', { class: 'profile-tag' }, '@' + p.username),
 					h('div', { class: 'profile-status' },
 						h('span', { class: statusDotClass(status) }),
 						statusLabel(status)
 					),
 					roles.length ? h('div', { class: 'profile-roles' }, ...roles) : null,
-					h('div', { class: 'profile-bio' }, p.bio || 'No bio yet.'),
-					actions
+					actions,
+					h('div', { class: 'profile-section' },
+						h('div', { class: 'profile-section-title' }, 'About Me'),
+						h('div', { class: 'profile-bio' }, p.bio || 'This user hasn’t written a bio yet.')
+					),
+					h('div', { class: 'profile-section' },
+						h('div', { class: 'profile-section-title' }, 'Connections'),
+						h('a', {
+							class: 'profile-connection',
+							href: 'https://git.adachip.dev/' + encodeURIComponent(p.username),
+							target: '_blank',
+							rel: 'noreferrer'
+						}, icon('users'), h('span', {}, 'adachigit'), h('span', { class: 'profile-connection-handle' }, '@' + p.username))
+					)
 				)
 			);
 			const { close } = showCard(card);
@@ -1755,32 +2153,64 @@
 		try {
 			let profile = await api('/api/users/' + state.me.id);
 			const settings = { ...state.mySettings };
-			let tab = initialTab;
+			let tab = ['profile', 'appearance', 'chats', 'account'].includes(initialTab) ? initialTab : 'profile';
 			const tabs = [
 				['profile', 'Profile'],
 				['appearance', 'Appearance'],
-				['chats', 'Chats']
+				['chats', 'Chats'],
+				['account', 'Account']
 			];
-			const tabBar = h('div', { class: 'settings-tabs' });
-			const content = h('div', { class: 'settings-tab-body' });
-			const m = showModal({
-				title: 'User Settings',
-				subtitle: 'Profile, appearance, and chat preferences.',
-				body: h('div', {}, tabBar, content),
-				actions: [{ label: 'Done', class: 'primary', onClick: () => m.close() }]
-			});
-			m.card.classList.add('settings-modal', 'user-settings-modal');
+			const navList = h('div', { class: 'settings-nav-list' });
+			const content = h('div', { class: 'settings-content' });
+			const overlay = h('div', { class: 'settings-overlay' });
+			const closeBtn = h('button', {
+				class: 'settings-close icon-btn',
+				title: 'Close',
+				onclick: () => close()
+			}, icon('x'));
+			const screen = h('div', { class: 'settings-screen' },
+				h('div', { class: 'settings-nav' },
+					h('div', { class: 'settings-user-mini' },
+						avatar(state.me, 32, { status: false }),
+						h('div', { class: 'settings-user-mini-copy' },
+							h('div', { class: 'settings-user-mini-name' }, displayName(state.me)),
+							h('div', { class: 'settings-user-mini-sub' }, 'Edit Profile')
+						)
+					),
+					h('div', { class: 'settings-nav-label' }, 'User Settings'),
+					navList,
+					h('div', { class: 'settings-nav-spacer' }),
+					h('button', {
+						class: 'settings-logout',
+						onclick: () => { window.location.href = '/auth/logout'; }
+					}, icon('logout'), h('span', {}, 'Log Out'))
+				),
+				content,
+				closeBtn
+			);
+			overlay.append(screen);
+			document.body.append(overlay);
+			const close = () => {
+				overlay.remove();
+				document.removeEventListener('keydown', onKey);
+			};
+			const onKey = e => { if (e.key === 'Escape') close(); };
+			document.addEventListener('keydown', onKey);
 
 			const paint = () => {
-				tabBar.replaceChildren(...tabs.map(([id, label]) =>
+				navList.replaceChildren(...tabs.map(([id, label]) =>
 					h('button', {
-						class: 'settings-tab' + (tab === id ? ' active' : ''),
+						class: 'settings-nav-item' + (tab === id ? ' active' : ''),
 						onclick: () => { tab = id; paint(); }
 					}, label)
 				));
 				content.replaceChildren();
+				content.append(h('div', { class: 'settings-content-header' },
+					h('h1', {}, tabs.find(t => t[0] === tab)?.[1] || 'User Settings')
+				));
 				if (tab === 'profile') content.append(profileTab());
 				else if (tab === 'appearance') content.append(appearanceTab());
+				else if (tab === 'account') content.append(accountTab());
 				else content.append(chatsTab());
 			};
 
@@ -1794,7 +2224,8 @@
 
 			const profileTab = () => {
 				const pfpPreview = h('div', { class: 'settings-avatar-preview' }, avatar(profile, 64, { status: false }));
-				const pfpInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'file-input' });
+				const pfpInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'settings-file-input' });
+				const pfpChoose = h('label', { class: 'btn small upload-btn' }, 'Choose file', pfpInput);
 				const pfpUpload = h('button', { class: 'btn small' }, 'Upload PFP');
 				const pfpRemove = h('button', { class: 'btn ghost small' }, 'Remove');
 				pfpUpload.addEventListener('click', async () => {
@@ -1829,7 +2260,8 @@
 				});
 
 				const bannerPreview = h('div', { class: 'settings-banner-preview', style: profileBannerStyle(profile, settings) });
-				const bannerInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'file-input' });
+				const bannerInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'settings-file-input' });
+				const bannerChoose = h('label', { class: 'btn small upload-btn' }, 'Choose file', bannerInput);
 				const bannerUpload = h('button', { class: 'btn small' }, 'Upload banner GIF');
 				const bannerRemove = h('button', { class: 'btn ghost small' }, 'Remove');
 				bannerUpload.addEventListener('click', async () => {
@@ -1903,12 +2335,12 @@
 				return h('div', { class: 'settings-form' },
 					h('div', { class: 'settings-field' },
 						h('label', {}, 'Profile picture'),
-						h('div', { class: 'settings-avatar-row' }, pfpPreview, h('div', { class: 'settings-upload-actions' }, pfpInput, h('div', { class: 'settings-inline' }, pfpUpload, pfpRemove)))
+						h('div', { class: 'settings-avatar-row' }, pfpPreview, h('div', { class: 'settings-upload-actions' }, pfpChoose, h('div', { class: 'settings-inline' }, pfpUpload, pfpRemove)))
 					),
 					h('div', { class: 'settings-field' },
 						h('label', {}, 'Profile banner GIF'),
 						bannerPreview,
-						h('div', { class: 'settings-upload-actions' }, bannerInput, h('div', { class: 'settings-inline' }, bannerUpload, bannerRemove))
+						h('div', { class: 'settings-upload-actions' }, bannerChoose, h('div', { class: 'settings-inline' }, bannerUpload, bannerRemove))
 					),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Display name (syncs to Forgejo)'), display),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Bio'), bio),
@@ -2043,6 +2475,41 @@
 					),
 					h('div', { class: 'hint' }, 'Only your own messages are purged. Pinned messages are kept. This is off by default.'),
 					h('div', { class: 'settings-actions' }, save)
+				);
+			};
+
+			const accountTab = () => {
+				return h('div', { class: 'settings-form' },
+					h('div', { class: 'settings-section' },
+						h('div', { class: 'settings-title' }, 'Account Info'),
+						h('div', { class: 'account-row' },
+							h('span', {}, 'Username'),
+							h('span', { class: 'account-value' }, '@' + profile.username)
+						),
+						h('div', { class: 'account-row' },
+							h('span', {}, 'Display name'),
+							h('span', { class: 'account-value' }, displayName(profile))
+						),
+						h('div', { class: 'account-row' },
+							h('span', {}, 'Connected via'),
+							h('a', {
+								class: 'account-value account-link',
+								href: 'https://git.adachip.dev/' + encodeURIComponent(profile.username),
+								target: '_blank',
+								rel: 'noreferrer'
+							}, 'adachigit')
+						)
+					),
+					h('div', { class: 'settings-section' },
+						h('div', { class: 'settings-title' }, 'Session'),
+						h('p', { class: 'settings-copy' }, 'Logging out will send you back to the login screen.'),
+						h('div', { class: 'settings-actions' },
+							h('button', {
+								class: 'btn danger',
+								onclick: () => { window.location.href = '/auth/logout'; }
+							}, 'Log Out')
+						)
+					)
 				);
 			};
 

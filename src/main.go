@@ -35,6 +35,7 @@ type Config struct {
 	EncryptionKey     string `json:"encryption_key"`
 	DBPath            string `json:"db_path"`
 	StaticDir         string `json:"static_dir"`
+	TenorAPIKey       string `json:"tenor_api_key"`
 }
 
 type App struct {
@@ -179,6 +180,8 @@ func main() {
 	mux.HandleFunc("POST /api/servers/{serverID}/stickers", a.auth(a.handleUploadServerSticker))
 	mux.HandleFunc("DELETE /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleDeleteServerSticker))
 	mux.HandleFunc("GET /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleServeServerSticker))
+	mux.HandleFunc("GET /api/tenor/search", a.auth(a.handleTenorSearch))
+	mux.HandleFunc("GET /api/tenor/media", a.auth(a.handleTenorMedia))
 	mux.HandleFunc("POST /api/invites/{code}", a.auth(a.handleJoinInvite))
 	mux.HandleFunc("GET /api/conversations/{convID}/messages", a.auth(a.handleGetMessages))
 	mux.HandleFunc("POST /api/conversations/{convID}/messages", a.auth(a.handleSendMessage))

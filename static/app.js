@@ -310,10 +310,26 @@
 		return s.length > 90 ? s.slice(0, 90) + '…' : s;
 	}
 
+	function mediaGroups(kind) {
+		const groups = [];
+		for (const server of state.servers) {
+			const items = (kind === 'emoji' ? server.emojis : server.stickers) || [];
+			if (items.length) groups.push({ server, items });
+		}
+		const active = activeServer();
+		if (active) {
+			groups.sort((a, b) => (a.server.id === active.id ? 0 : 1) - (b.server.id === active.id ? 0 : 1));
+		}
+		return groups;
+	}
+
 	function findCustomEmoji(name) {
-		const srv = activeServer();
-		if (!srv || !srv.emojis) return null;
-		return srv.emojis.find(e => e.name.toLowerCase() === name.toLowerCase()) || null;
+		const needle = name.toLowerCase();
+		for (const server of state.servers) {
+			const found = (server.emojis || []).find(e => e.name.toLowerCase() === needle);
+			if (found) return found;
+		}
+		return null;
 	}
 
 	function renderInline(parent, text) {
@@ -466,7 +482,7 @@
 				continue;
 			}
 			if (line === '') {
-				container.append(document.createElement('br'));
+				container.append(h('div', { class: 'md-blank' }));
 				i++;
 				continue;
 			}
@@ -1125,7 +1141,7 @@
 		}, attach, ta,
 			h('div', { class: 'composer-actions' },
 				composerAction('smile', 'Emoji', e => openComposerPicker(e.currentTarget, 'emoji', ta)),
-				composerAction('gif', 'GIF'),
+				composerAction('gif', 'GIF', e => openComposerPicker(e.currentTarget, 'gif', ta)),
 				composerAction('sticker', 'Stickers', e => openComposerPicker(e.currentTarget, 'stickers', ta)),
 				h('button', { class: 'send-btn', type: 'submit', title: isEditing ? 'Save' : 'Send' }, icon('send'))
 			)
@@ -1599,48 +1615,22 @@
 	function openComposerPicker(anchor, initialTab, textarea) {
 		closeContextMenus();
 		document.querySelectorAll('.composer-picker').forEach(el => el.remove());
-		const server = activeServer();
-		let tab = initialTab === 'stickers' ? 'stickers' : 'emoji';
+		const validTabs = ['emoji', 'stickers', 'gif'];
+		let tab = validTabs.includes(initialTab) ? initialTab : 'emoji';
+		let gifQuery = '';
+		let gifTimer = null;
+		let gifToken = 0;
 		const body = h('div', { class: 'composer-picker-body' });
 		const tabs = h('div', { class: 'composer-picker-tabs' });
 		const picker = h('div', { class: 'composer-picker' });
 		const close = () => {
+			clearTimeout(gifTimer);
 			picker.remove();
 			document.removeEventListener('keydown', onKey);
 		};
 		const onKey = e => { if (e.key === 'Escape') close(); };
-		const paint = () => {
-			tabs.replaceChildren(
-				h('button', {
-					class: 'composer-picker-tab' + (tab === 'emoji' ? ' active' : ''),
-					onclick: () => { tab = 'emoji'; paint(); }
-				}, 'Emoji'),
-				h('button', {
-					class: 'composer-picker-tab' + (tab === 'stickers' ? ' active' : ''),
-					onclick: () => { tab = 'stickers'; paint(); }
-				}, 'Stickers')
-			);
-			body.replaceChildren();
-			if (tab === 'stickers') {
-				const stickers = server?.stickers || [];
-				if (!stickers.length) {
-					body.append(h('div', { class: 'picker-empty' }, server ? 'no stickers in this server yet :3' : 'stickers are server-only, meow'));
-					return;
-				}
-				const grid = h('div', { class: 'sticker-grid' });
-				for (const sticker of stickers) {
-					const btn = h('button', { class: 'sticker-choice', title: sticker.name },
-						h('img', { src: sticker.url, alt: sticker.name, loading: 'lazy' })
-					);
-					btn.addEventListener('click', () => {
-						close();
-						sendSticker(sticker);
-					});
-					grid.append(btn);
-				}
-				body.append(grid);
-				return;
-			}
+
+		const emojiTab = () => {
 			const grid = h('div', { class: 'emoji-grid' });
 			for (const emoji of STANDARD_EMOJIS) {
 				const btn = h('button', { class: 'emoji-choice', title: emoji }, emoji);
@@ -1651,11 +1641,10 @@
 				grid.append(btn);
 			}
 			body.append(grid);
-			const custom = server?.emojis || [];
-			if (custom.length) {
-				body.append(h('div', { class: 'picker-section-title' }, 'Server Emoji'));
+			for (const group of mediaGroups('emoji')) {
+				body.append(h('div', { class: 'picker-section-title' }, group.server.name));
 				const customGrid = h('div', { class: 'emoji-grid custom-emoji-grid' });
-				for (const emoji of custom) {
+				for (const emoji of group.items) {
 					const btn = h('button', { class: 'emoji-choice custom-emoji-choice', title: `:${emoji.name}:` },
 						h('img', { src: emoji.url, alt: emoji.name, loading: 'lazy' })
 					);
@@ -1668,6 +1657,87 @@
 				body.append(customGrid);
 			}
 		};
+
+		const stickerTab = () => {
+			const groups = mediaGroups('sticker');
+			if (!groups.length) {
+				body.append(h('div', { class: 'picker-empty' }, 'no stickers yet, meow :3 upload some in Server Settings'));
+				return;
+			}
+			for (const group of groups) {
+				body.append(h('div', { class: 'picker-section-title' }, group.server.name));
+				const grid = h('div', { class: 'sticker-grid' });
+				for (const sticker of group.items) {
+					const btn = h('button', { class: 'sticker-choice', title: sticker.name },
+						h('img', { src: sticker.url, alt: sticker.name, loading: 'lazy' })
+					);
+					btn.addEventListener('click', () => {
+						close();
+						sendMediaAttachment(sticker.url, sticker.name || 'sticker', sticker.content_type);
+					});
+					grid.append(btn);
+				}
+				body.append(grid);
+			}
+		};
+
+		const gifTab = () => {
+			const input = h('input', {
+				type: 'text',
+				class: 'gif-search-input',
+				placeholder: 'Search Tenor',
+				value: gifQuery
+			});
+			const status = h('div', { class: 'picker-empty' });
+			const grid = h('div', { class: 'gif-grid' });
+			const load = async () => {
+				const token = ++gifToken;
+				grid.replaceChildren();
+				status.textContent = 'loading gifs…';
+				try {
+					const results = await api('/api/tenor/search?q=' + encodeURIComponent(gifQuery));
+					if (token !== gifToken) return;
+					status.textContent = '';
+					if (!results || results.length === 0) {
+						status.textContent = 'no gifs found, meow';
+						return;
+					}
+					for (const gif of results) {
+						const btn = h('button', { class: 'gif-choice', title: gif.description || 'Send GIF' },
+							h('img', { src: gif.tiny, alt: gif.description || '', loading: 'lazy' })
+						);
+						btn.addEventListener('click', () => {
+							close();
+							sendMediaAttachment(gif.gif, 'tenor-' + (gif.id || Date.now()), 'image/gif');
+						});
+						grid.append(btn);
+					}
+				} catch (err) {
+					if (token !== gifToken) return;
+					status.textContent = err.message || 'could not load gifs';
+				}
+			};
+			input.addEventListener('input', () => {
+				gifQuery = input.value;
+				clearTimeout(gifTimer);
+				gifTimer = setTimeout(load, 350);
+			});
+			body.append(input, status, grid);
+			load();
+		};
+
+		const paint = () => {
+			tabs.replaceChildren(...[['emoji', 'Emoji'], ['stickers', 'Stickers'], ['gif', 'GIF']].map(([id, label]) =>
+				h('button', {
+					class: 'composer-picker-tab' + (tab === id ? ' active' : ''),
+					onclick: () => { tab = id; paint(); }
+				}, label)
+			));
+			body.replaceChildren();
+			if (tab === 'emoji') emojiTab();
+			else if (tab === 'stickers') stickerTab();
+			else gifTab();
+		};
 		paint();
 		picker.append(tabs, body);
 		const rect = anchor.getBoundingClientRect();
@@ -1677,6 +1747,7 @@
 		document.addEventListener('keydown', onKey);
 		setTimeout(() => {
 			const outside = e => {
+				if (!e.target.isConnected) return;
 				if (!picker.contains(e.target)) {
 					close();
 					document.removeEventListener('click', outside);
@@ -1686,16 +1757,26 @@
 		}, 0);
 	}
 
-	async function sendSticker(sticker) {
+	function extensionForType(type) {
+		const t = String(type || '').toLowerCase();
+		if (t.includes('gif')) return 'gif';
+		if (t.includes('webp')) return 'webp';
+		if (t.includes('jpeg') || t.includes('jpg')) return 'jpg';
+		if (t.includes('mp4')) return 'mp4';
+		if (t.includes('webm')) return 'webm';
+		return 'png';
+	}
+
+	async function sendMediaAttachment(url, baseName, fallbackType) {
 		if (!state.active || state.active.kind === 'voice' || state.sending) return;
 		state.sending = true;
 		try {
-			const res = await fetch(sticker.url, { credentials: 'same-origin' });
-			if (!res.ok) throw new Error('could not load sticker');
+			const res = await fetch(url, { credentials: 'same-origin' });
+			if (!res.ok) throw new Error('could not load media');
 			const blob = await res.blob();
-			const type = sticker.content_type || blob.type || 'image/png';
-			const ext = type.includes('gif') ? 'gif' : type.includes('webp') ? 'webp' : type.includes('jpeg') ? 'jpg' : 'png';
-			const safeName = String(sticker.name || 'sticker').replace(/[^a-zA-Z0-9._-]+/g, '_');
+			const type = blob.type || fallbackType || 'image/png';
+			const ext = extensionForType(type);
+			const safeName = String(baseName || 'media').replace(/[^a-zA-Z0-9._-]+/g, '_');
 			const file = new File([blob], `${safeName}.${ext}`, { type });
 			const fd = new FormData();
 			fd.append('content', '');
@@ -1709,7 +1790,7 @@
 			document.querySelector('.reply-bar')?.remove();
 			if (data?.message) addMessage(data.message);
 		} catch (err) {
-			toast(err.message || 'could not send sticker');
+			toast(err.message || 'could not send media');
 		} finally {
 			state.sending = false;
 		}
@@ -2171,7 +2252,10 @@
 			h('div', { class: 'dm-profile-body' },
 				h('div', { class: 'dm-profile-avatar' }, avatar(p, 80)),
 				name,
-				h('div', { class: 'dm-profile-handle' }, '@' + p.username),
+				h('div', { class: 'dm-profile-handle-row' },
+					h('span', { class: 'dm-profile-handle' }, '@' + p.username),
+					p.pronouns ? h('span', { class: 'pronouns-pill small' }, p.pronouns) : null
+				),
 				h('div', { class: 'dm-profile-status' },
 					h('span', { class: statusDotClass(status) }),
 					h('span', {}, statusLabel(status)),
@@ -2363,7 +2447,13 @@
 				),
 				h('div', { class: 'profile-body' },
 					h('div', { class: 'profile-name-row' }, profileName, mobileBadge),
-					h('div', { class: 'profile-tag' }, '@' + p.username),
+					h('div', { class: 'profile-meta-row' },
+						h('span', { class: 'profile-tag' }, '@' + p.username),
+						h('span', {
+							class: 'pronouns-pill' + (p.pronouns ? '' : ' hidden'),
+							dataset: { profilePronouns: String(p.id) }
+						}, p.pronouns || '')
+					),
 					h('div', { class: 'profile-status' },
 						h('span', { class: statusDotClass(status) }),
 						statusLabel(status)
@@ -2594,6 +2684,7 @@
 				const display = h('input', { class: 'input', maxlength: '50', value: profile.display_name || profile.username });
 				const bio = h('textarea', { class: 'input', maxlength: '190', rows: '4', placeholder: 'Tell people about yourself…' });
 				bio.value = profile.bio || '';
+				const pronouns = h('input', { class: 'input', maxlength: '40', placeholder: 'she/her, he/him, they/them…', value: profile.pronouns || '' });
 				const nameplate = h('input', { class: 'input', maxlength: '7', placeholder: '#60a5fa or blank', value: settings.nameplate || '' });
 				const status = h('select', { class: 'input' },
 					h('option', { value: 'online' }, 'Online'),
@@ -2608,7 +2699,7 @@
 					try {
 						const res = await api('/api/me', {
 							method: 'PATCH',
-							body: { display_name: display.value.trim(), bio: bio.value, status: status.value, nameplate: nameplate.value.trim() }
+							body: { display_name: display.value.trim(), bio: bio.value, status: status.value, nameplate: nameplate.value.trim(), pronouns: pronouns.value.trim() }
 						});
 						profile = res;
 						state.myStatus = res.status;
@@ -2643,6 +2734,7 @@
 						h('div', { class: 'settings-upload-actions' }, bannerChoose, h('div', { class: 'settings-inline' }, bannerUpload, bannerRemove))
 					),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Display name (syncs to Forgejo)'), display),
+					h('div', { class: 'settings-field' }, h('label', {}, 'Pronouns'), pronouns),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Bio'), bio),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Nameplate color'), nameplate),
 					h('div', { class: 'settings-field' }, h('label', {}, 'Status'), status),
@@ -4130,13 +4222,18 @@
 		}
 	}
 
-	function refreshOpenProfiles(u, hasBanner) {
+	function refreshOpenProfiles(u, hasBanner, pronouns) {
 		document.querySelectorAll(`[data-profile-avatar="${u.id}"] img`).forEach(img => {
 			img.src = withMediaVersion(u.avatar_url, u.id);
 		});
 		document.querySelectorAll(`[data-profile-name="${u.id}"]`).forEach(el => {
 			el.textContent = displayName(u);
 			if (u.nameplate) el.style.color = u.nameplate;
+		});
+		document.querySelectorAll(`[data-profile-pronouns="${u.id}"]`).forEach(el => {
+			if (pronouns === undefined) return;
+			el.textContent = pronouns;
+			el.classList.toggle('hidden', !pronouns);
 		});
 		document.querySelectorAll(`[data-profile-banner="${u.id}"]`).forEach(el => {
 			el.style.backgroundImage = hasBanner ? `url(${withMediaVersion('/api/users/' + u.id + '/banner', u.id)})` : '';
@@ -4149,7 +4246,7 @@
 		state.profileVersions.set(u.id, data.version || Date.now());
 		updateUserEverywhere(u);
 		if (u.id === state.me.id) state.mySettings.nameplate = u.nameplate || '';
-		refreshOpenProfiles(u, !!data.has_banner);
+		refreshOpenProfiles(u, !!data.has_banner, data.pronouns);
 		renderSidebar();
 		renderMembers();
 		if (!state.active) renderMain();

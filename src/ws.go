@@ -267,12 +267,15 @@ func (a *App) broadcastProfileUpdate(ctx context.Context, userID int64) {
 		return
 	}
 	var hasBanner int
+	var pronouns string
 	_ = a.db.QueryRowContext(ctx, `
-		SELECT CASE WHEN custom_banner <> '' THEN 1 ELSE 0 END FROM users WHERE id = ?`, userID).Scan(&hasBanner)
+		SELECT CASE WHEN custom_banner <> '' THEN 1 ELSE 0 END, pronouns FROM users WHERE id = ?`, userID).
+		Scan(&hasBanner, &pronouns)
 	payload, err := json.Marshal(map[string]any{
 		"type":       "profile_update",
 		"user":       u,
 		"has_banner": hasBanner == 1,
+		"pronouns":   pronouns,
 		"version":    time.Now().UnixMilli(),
 	})
 	if err != nil {

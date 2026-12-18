@@ -138,6 +138,7 @@ type apiProfile struct {
 	ThemeB     string   `json:"theme_b"`
 	Status     string   `json:"status"`
 	AuthSource string   `json:"auth_source,omitempty"`
+	Pronouns   string   `json:"pronouns"`
 	ServerRole string   `json:"server_role,omitempty"`
 	CustomRole *apiRole `json:"custom_role,omitempty"`
 }
@@ -248,9 +249,9 @@ func (a *App) loadProfile(ctx context.Context, userID int64) (*apiProfile, error
 	var p apiProfile
 	var customBanner string
 	err := a.db.QueryRowContext(ctx, `
-		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner, auth_source
+		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner, auth_source, pronouns
 		FROM users WHERE id = ?`, userID).
-		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner, &p.AuthSource)
+		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner, &p.AuthSource, &p.Pronouns)
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +304,7 @@ func (a *App) handlePatchMe(w http.ResponseWriter, r *http.Request, me *apiUser)
 		ThemeB      *string `json:"theme_b"`
 		Nameplate   *string `json:"nameplate"`
 		AutoPurge   *bool   `json:"auto_purge"`
+		Pronouns    *string `json:"pronouns"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		jsonErr(w, http.StatusBadRequest, "invalid request")
@@ -418,6 +420,17 @@ func (a *App) handlePatchMe(w http.ResponseWriter, r *http.Request, me *apiUser)
 		}
 		if _, err := a.db.ExecContext(r.Context(), `UPDATE users SET auto_purge = ? WHERE id = ?`, v, me.ID); err != nil {
 			jsonErr(w, http.StatusInternalServerError, "could not save purge setting")
+			return
+		}
+	}
+	if in.Pronouns != nil {
+		v := strings.TrimSpace(*in.Pronouns)
+		if utf8.RuneCountInString(v) > 40 {
+			jsonErr(w, http.StatusBadRequest, "pronouns must be 40 characters or fewer")
+			return
+		}
+		if _, err := a.db.ExecContext(r.Context(), `UPDATE users SET pronouns = ? WHERE id = ?`, v, me.ID); err != nil {
+			jsonErr(w, http.StatusInternalServerError, "could not save pronouns")
 			return
 		}
 	}

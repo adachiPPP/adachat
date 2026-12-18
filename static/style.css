@@ -334,7 +334,8 @@ button { cursor: pointer; }
 .msg.flash { animation: flashMsg 1.3s ease; }
 @keyframes flashMsg { 0%, 100% { background: transparent; } 25%, 65% { background: rgba(59, 130, 246, .16); } }
 
-.msg-text .md-line { min-height: 1.2em; }
+.msg-text .md-line { min-height: 0; }
+.msg-text .md-blank { height: .6em; }
 .msg-text .md-subtext { color: var(--ash); font-size: 11.5px; line-height: 1.4; }
 .msg-text pre {
 	background: #080b11;

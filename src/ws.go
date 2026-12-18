@@ -259,6 +259,28 @@ func (a *App) broadcastPresenceState(userID int64) {
 	a.hub.broadcastAll(payload)
 }
 
+func (a *App) broadcastProfileUpdate(ctx context.Context, userID int64) {
+	var u apiUser
+	if err := a.db.QueryRowContext(ctx, `
+		SELECT id, username, display_name, avatar_url, nameplate FROM users WHERE id = ?`, userID).
+		Scan(&u.ID, &u.Username, &u.DisplayName, &u.AvatarURL, &u.Nameplate); err != nil {
+		return
+	}
+	var hasBanner int
+	_ = a.db.QueryRowContext(ctx, `
+		SELECT CASE WHEN custom_banner <> '' THEN 1 ELSE 0 END FROM users WHERE id = ?`, userID).Scan(&hasBanner)
+	payload, err := json.Marshal(map[string]any{
+		"type":       "profile_update",
+		"user":       u,
+		"has_banner": hasBanner == 1,
+		"version":    time.Now().UnixMilli(),
+	})
+	if err != nil {
+		return
+	}
+	a.hub.broadcastAll(payload)
+}
+
 func (a *App) broadcastMessageEdit(convID int64, msg apiMessage, recipients []int64) {
 	payload, err := json.Marshal(map[string]any{
 		"type":            "message_edit",

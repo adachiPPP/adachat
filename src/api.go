@@ -424,6 +424,7 @@ func (a *App) handlePatchMe(w http.ResponseWriter, r *http.Request, me *apiUser)
 	if statusChanged {
 		a.broadcastPresenceState(me.ID)
 	}
+	a.broadcastProfileUpdate(r.Context(), me.ID)
 	p, err := a.loadProfile(r.Context(), me.ID)
 	if err != nil {
 		jsonErr(w, http.StatusInternalServerError, "could not load profile")
@@ -502,6 +503,7 @@ func (a *App) handleUploadMyAvatar(w http.ResponseWriter, r *http.Request, me *a
 		jsonErr(w, http.StatusInternalServerError, "could not save avatar")
 		return
 	}
+	a.broadcastProfileUpdate(r.Context(), me.ID)
 	writeJSON(w, http.StatusOK, map[string]string{"url": fmt.Sprintf("/api/users/%d/avatar", me.ID)})
 }
 
@@ -516,6 +518,7 @@ func (a *App) handleDeleteMyAvatar(w http.ResponseWriter, r *http.Request, me *a
 		jsonErr(w, http.StatusInternalServerError, "could not remove avatar")
 		return
 	}
+	a.broadcastProfileUpdate(r.Context(), me.ID)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -598,6 +601,7 @@ func (a *App) handleUploadMyBanner(w http.ResponseWriter, r *http.Request, me *a
 		jsonErr(w, http.StatusInternalServerError, "could not save banner")
 		return
 	}
+	a.broadcastProfileUpdate(r.Context(), me.ID)
 	writeJSON(w, http.StatusOK, map[string]string{"url": fmt.Sprintf("/api/users/%d/banner", me.ID)})
 }
 
@@ -611,6 +615,7 @@ func (a *App) handleDeleteMyBanner(w http.ResponseWriter, r *http.Request, me *a
 		jsonErr(w, http.StatusInternalServerError, "could not remove banner")
 		return
 	}
+	a.broadcastProfileUpdate(r.Context(), me.ID)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 

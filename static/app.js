@@ -111,6 +111,7 @@
 		memberSearch: '',
 		profileCache: new Map(),
 		profileLoading: new Set(),
+		profileVersions: new Map(),
 		voiceRooms: new Map(),
 		voice: {
 			status: 'idle',
@@ -224,10 +225,17 @@
 		return (user && user.nameplate) || '';
 	}
 
+	function withMediaVersion(url, userID) {
+		if (!url || !userID) return url;
+		const version = state.profileVersions.get(userID);
+		if (!version) return url;
+		return url + (url.includes('?') ? '&' : '?') + 'v=' + version;
+	}
+
 	function avatar(user, size = 36, opts = {}) {
 		const wrap = h('div', { class: 'avatar-wrap', style: `width:${size}px;height:${size}px` });
 		if (user && user.avatar_url) {
-			const img = h('img', { class: 'avatar', src: user.avatar_url, alt: '', loading: 'lazy' });
+			const img = h('img', { class: 'avatar', src: withMediaVersion(user.avatar_url, user.id), alt: '', loading: 'lazy' });
 			img.addEventListener('error', () => {
 				img.replaceWith(fallbackAvatar(user));
 			}, { once: true });
@@ -1920,6 +1928,8 @@
 		return wrap;
 	}
 
+	const searchTokens = new WeakMap();
+
 	function renderAddFriend() {
 		const input = h('input', {
 			type: 'text',
@@ -1929,14 +1939,18 @@
 		});
 		const results = h('div', { class: 'search-results' });
 		let timer = null;
+		const trigger = () => {
+			clearTimeout(timer);
+			runSearch(input.value, results);
+		};
 		input.addEventListener('input', () => {
 			state.friendQuery = input.value;
 			clearTimeout(timer);
-			timer = setTimeout(() => runSearch(input.value, results), 220);
+			timer = setTimeout(trigger, 220);
 		});
 		const form = h('div', { class: 'search-box' },
 			input,
-			h('button', { class: 'btn primary', onclick: () => runSearch(input.value, results) }, icon('search'), 'Search')
+			h('button', { class: 'btn primary', onclick: trigger }, icon('search'), 'Search')
 		);
 		const wrap = h('div', { class: 'add-friend' },
 			h('h2', {}, 'Add Friend'),
@@ -1944,16 +1958,22 @@
 			form,
 			results
 		);
-		if (state.friendQuery) setTimeout(() => runSearch(state.friendQuery, results), 0);
+		if (state.friendQuery) setTimeout(trigger, 0);
 		return wrap;
 	}
 
 	async function runSearch(query, container) {
+		const token = (searchTokens.get(container) || 0) + 1;
+		searchTokens.set(container, token);
+		const current = () => searchTokens.get(container) === token;
 		const q = String(query || '').trim();
 		container.replaceChildren();
 		if (!q) return;
+		container.append(h('div', { class: 'sidebar-hint' }, 'Searching…'));
 		try {
 			const results = await api('/api/users/search?q=' + encodeURIComponent(q));
+			if (!current()) return;
+			container.replaceChildren();
 			if (!results || results.length === 0) {
 				container.append(h('div', { class: 'sidebar-hint' }, 'No users found.'));
 				return;
@@ -2001,6 +2021,8 @@
 				));
 			}
 		} catch (err) {
+			if (!current()) return;
+			container.replaceChildren();
 			toast(err.message || 'search failed');
 		}
 	}
@@ -2321,7 +2343,7 @@
 			const mobileBadge = state.mobile.has(p.id)
 				? h('span', { class: 'profile-mobile-badge', title: 'On mobile' }, icon('phone'))
 				: null;
-			const profileName = h('h2', { class: 'profile-name' }, displayName(p));
+			const profileName = h('h2', { class: 'profile-name', dataset: { profileName: String(p.id) } }, displayName(p));
 			if (p.nameplate) profileName.style.color = p.nameplate;
 			const actions = h('div', { class: 'profile-actions' });
 			const closeBtn = h('button', {
@@ -2331,9 +2353,13 @@
 			}, icon('x'));
 			const card = h('div', { class: 'modal profile-modal dc-profile-modal' },
 				h('div', { class: 'profile-hero' },
-					h('div', { class: 'profile-banner', style: profileBannerStyle(p, state.mySettings) }),
+					h('div', {
+						class: 'profile-banner',
+						style: profileBannerStyle(p, state.mySettings),
+						dataset: { profileBanner: String(p.id) }
+					}),
 					closeBtn,
-					h('div', { class: 'profile-avatar-wrap' }, avatar(p, 88))
+					h('div', { class: 'profile-avatar-wrap', dataset: { profileAvatar: String(p.id) } }, avatar(p, 88))
 				),
 				h('div', { class: 'profile-body' },
 					h('div', { class: 'profile-name-row' }, profileName, mobileBadge),
@@ -2360,8 +2386,23 @@
 				)
 			);
 			const { close } = showCard(card);
+			actions.append(
+				h('button', {
+					class: 'btn',
+					title: 'Copy your user ID',
+					onclick: () => { copyText(String(p.id)); toast('User ID copied', 'ok'); }
+				}, 'Copy User ID'),
+				h('button', {
+					class: 'btn',
+					title: 'Copy a link to this profile',
+					onclick: () => {
+						copyText(`${location.origin}/#/user/${p.id}`);
+						toast('Profile link copied', 'ok');
+					}
+				}, 'Share Profile')
+			);
 			if (p.id === state.me.id) {
-				actions.append(h('button', {
+				actions.prepend(h('button', {
 					class: 'btn primary',
 					onclick: () => { close(); openEditProfile(); }
 				}, 'Edit Profile'));
@@ -2401,7 +2442,7 @@
 
 	function profileBannerStyle(profile, settings) {
 		if (profile && profile.banner_url) {
-			return `background-image:url(${profile.banner_url});background-size:cover;background-position:center`;
+			return `background-image:url(${withMediaVersion(profile.banner_url, profile.id)});background-size:cover;background-position:center`;
 		}
 		const a = (profile && profile.theme_a) || settings.theme_a || '#2563eb';
 		const b = (profile && profile.theme_b) || settings.theme_b || '#0b1220';
@@ -2834,6 +2875,7 @@
 		if (canPin) items.push({ label: msg.pinned ? 'Unpin Message' : 'Pin Message', icon: 'pin', onClick: () => togglePin(msg) });
 		items.push({ label: 'Copy Text', icon: 'copy', onClick: () => copyText(msg.content) });
 		items.push({ label: 'Copy Message ID', icon: 'copy', onClick: () => copyText(String(msg.id)) });
+		items.push({ label: 'Copy User ID', icon: 'copy', onClick: () => copyText(String(msg.sender.id)) });
 
 		const menu = h('div', { class: 'context-menu' });
 		for (const item of items) {
@@ -3959,6 +4001,10 @@
 			handleVoiceEvent(data);
 			return;
 		}
+		if (data.type === 'profile_update') {
+			handleProfileUpdate(data);
+			return;
+		}
 		if (data.type === 'server_media') {
 			const srv = findServer(data.server_id);
 			if (srv) {
@@ -4067,6 +4113,49 @@
 		}
 	}
 
+	function updateUserEverywhere(u) {
+		if (!u || !u.id) return;
+		const merge = obj => {
+			if (obj && obj.id === u.id) Object.assign(obj, u);
+		};
+		merge(state.me);
+		state.friends.forEach(merge);
+		state.requests.forEach(req => merge(req.from));
+		state.dms.forEach(dm => merge(dm.user));
+		for (const server of state.servers) (server.members || []).forEach(merge);
+		state.messages.forEach(msg => merge(msg.sender));
+		if (state.active && state.active.user) merge(state.active.user);
+		for (const [key, value] of state.profileCache) {
+			if (value && value.id === u.id) state.profileCache.delete(key);
+		}
+	}
+
+	function refreshOpenProfiles(u, hasBanner) {
+		document.querySelectorAll(`[data-profile-avatar="${u.id}"] img`).forEach(img => {
+			img.src = withMediaVersion(u.avatar_url, u.id);
+		});
+		document.querySelectorAll(`[data-profile-name="${u.id}"]`).forEach(el => {
+			el.textContent = displayName(u);
+			if (u.nameplate) el.style.color = u.nameplate;
+		});
+		document.querySelectorAll(`[data-profile-banner="${u.id}"]`).forEach(el => {
+			el.style.backgroundImage = hasBanner ? `url(${withMediaVersion('/api/users/' + u.id + '/banner', u.id)})` : '';
+		});
+	}
+
+	function handleProfileUpdate(data) {
+		const u = data.user;
+		if (!u || !u.id) return;
+		state.profileVersions.set(u.id, data.version || Date.now());
+		updateUserEverywhere(u);
+		if (u.id === state.me.id) state.mySettings.nameplate = u.nameplate || '';
+		refreshOpenProfiles(u, !!data.has_banner);
+		renderSidebar();
+		renderMembers();
+		if (!state.active) renderMain();
+		else if (state.active.kind !== 'voice') renderMessages();
+	}
+
 	function updatePresenceDom() {
 		document.querySelectorAll('[data-user-status]').forEach(el => {
 			el.className = statusDotClass(statusFor(Number(el.dataset.userStatus)));
@@ -4094,6 +4183,8 @@
 		if (m) return { type: 'channel', id: Number(m[1]) };
 		m = hash.match(/^#\/voice\/(\d+)$/);
 		if (m) return { type: 'voice', id: Number(m[1]) };
+		m = hash.match(/^#\/user\/(\d+)$/);
+		if (m) return { type: 'user', id: Number(m[1]) };
 		m = hash.match(/^#\/invite\/([A-Za-z0-9]+)$/);
 		if (m) return { type: 'invite', code: m[1].toUpperCase() };
 		return { type: 'friends' };
@@ -4111,6 +4202,10 @@
 			const dm = state.dms.find(d => d.conversation_id === route.id);
 			if (!dm) { goHome(); return; }
 			openConversation({ kind: 'dm', conversationId: dm.conversation_id, user: dm.user, name: dm.user.username });
+			return;
+		}
+		if (route.type === 'user') {
+			openProfile(route.id);
 			return;
 		}
 		if (route.type === 'voice') {

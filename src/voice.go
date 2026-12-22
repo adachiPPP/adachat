@@ -61,6 +61,87 @@ func sendWS(c *wsClient, payload any) {
 	}
 }
 
+func callUserSummary(u *apiUser) map[string]any {
+	return map[string]any{
+		"id":           u.ID,
+		"username":     u.Username,
+		"display_name": u.DisplayName,
+		"avatar_url":   u.AvatarURL,
+		"nameplate":    u.Nameplate,
+	}
+}
+
+func (a *App) dmCallParticipants(ctx context.Context, conversationID int64) ([]int64, bool) {
+	conv, err := a.getConversation(ctx, conversationID)
+	if err != nil || conv.Kind != "dm" || !conv.DMA.Valid || !conv.DMB.Valid {
+		return nil, false
+	}
+	return []int64{conv.DMA.Int64, conv.DMB.Int64}, true
+}
+
+func otherParticipant(ids []int64, me int64) int64 {
+	for _, id := range ids {
+		if id != me {
+			return id
+		}
+	}
+	return 0
+}
+
+func (a *App) dmCallStart(c *wsClient, u *apiUser, conversationID int64) {
+	if conversationID <= 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ids, ok := a.dmCallParticipants(ctx, conversationID)
+	cancel()
+	if !ok {
+		return
+	}
+	other := otherParticipant(ids, u.ID)
+	if other == 0 {
+		return
+	}
+	if !a.hub.hasUser(other) {
+		sendWS(c, map[string]any{"type": "dm_call_failed", "conversation_id": conversationID, "reason": "they're offline right now, meow"})
+		return
+	}
+	a.voiceMu.Lock()
+	busy := a.voiceUserRoom[other] != 0
+	a.voiceMu.Unlock()
+	if busy {
+		sendWS(c, map[string]any{"type": "dm_call_failed", "conversation_id": conversationID, "reason": "they're already in a call"})
+		return
+	}
+	a.notifyUser(other, map[string]any{
+		"type":            "dm_call_incoming",
+		"conversation_id": conversationID,
+		"from":            callUserSummary(u),
+	})
+	sendWS(c, map[string]any{"type": "dm_call_ringing", "conversation_id": conversationID})
+}
+
+func (a *App) dmCallRelay(c *wsClient, u *apiUser, conversationID int64, event string) {
+	if conversationID <= 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ids, ok := a.dmCallParticipants(ctx, conversationID)
+	cancel()
+	if !ok {
+		return
+	}
+	other := otherParticipant(ids, u.ID)
+	if other == 0 {
+		return
+	}
+	a.notifyUser(other, map[string]any{
+		"type":            event,
+		"conversation_id": conversationID,
+		"user":            callUserSummary(u),
+	})
+}
+
 func (a *App) voiceChannelInfo(ctx context.Context, userID, channelID int64) (int64, bool) {
 	var serverID int64
 	err := a.db.QueryRowContext(ctx, `
@@ -81,7 +162,24 @@ func (a *App) voiceJoin(c *wsClient, u *apiUser, channelID int64) {
 		sendWS(c, map[string]any{"type": "voice_error", "error": "you can't join that voice channel"})
 		return
 	}
+	a.joinVoiceRoom(c, u, channelID, serverID)
+}
 
+func (a *App) dmCallJoin(c *wsClient, u *apiUser, conversationID int64) {
+	if conversationID <= 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ids, ok := a.dmCallParticipants(ctx, conversationID)
+	cancel()
+	if !ok || (ids[0] != u.ID && ids[1] != u.ID) {
+		sendWS(c, map[string]any{"type": "voice_error", "error": "you can't join that call"})
+		return
+	}
+	a.joinVoiceRoom(c, u, -conversationID, 0)
+}
+
+func (a *App) joinVoiceRoom(c *wsClient, u *apiUser, channelID, serverID int64) {
 	var oldServerID, oldChannelID int64
 	oldPeers := make([]*wsClient, 0)
 	peers := make([]apiVoiceParticipant, 0)
@@ -131,29 +229,41 @@ func (a *App) voiceJoin(c *wsClient, u *apiUser, channelID int64) {
 	a.voiceMu.Unlock()
 
 	sort.Slice(peers, func(i, j int) bool { return peers[i].DisplayName < peers[j].DisplayName })
-	sendWS(c, map[string]any{
+	joined := map[string]any{
 		"type":       "voice_joined",
 		"channel_id": channelID,
 		"peers":      peers,
-	})
+	}
+	if channelID < 0 {
+		joined["call_conversation_id"] = -channelID
+	}
+	sendWS(c, joined)
 	for _, peer := range otherClients {
-		sendWS(peer, map[string]any{
+		event := map[string]any{
 			"type":        "voice_peer_joined",
 			"channel_id":  channelID,
 			"participant": voiceParticipantAPI(me),
-		})
+		}
+		if channelID < 0 {
+			event["call_conversation_id"] = -channelID
+		}
+		sendWS(peer, event)
 	}
-	if oldChannelID > 0 {
+	if oldChannelID != 0 {
 		for _, peer := range oldPeers {
-			sendWS(peer, map[string]any{
+			event := map[string]any{
 				"type":       "voice_peer_left",
 				"channel_id": oldChannelID,
 				"user_id":    u.ID,
-			})
+			}
+			if oldChannelID < 0 {
+				event["call_conversation_id"] = -oldChannelID
+			}
+			sendWS(peer, event)
 		}
 	}
 	a.broadcastVoicePresence(channelID, serverID)
-	if oldChannelID > 0 && oldChannelID != channelID {
+	if oldChannelID != 0 && oldChannelID != channelID {
 		a.broadcastVoicePresence(oldChannelID, oldServerID)
 	}
 }
@@ -163,7 +273,7 @@ func (a *App) voiceLeave(c *wsClient, notify bool) {
 	peers := make([]*wsClient, 0)
 	a.voiceMu.Lock()
 	channelID = a.voiceUserRoom[c.userID]
-	if channelID <= 0 {
+	if channelID == 0 {
 		a.voiceMu.Unlock()
 		return
 	}
@@ -192,14 +302,22 @@ func (a *App) voiceLeave(c *wsClient, notify bool) {
 	a.voiceMu.Unlock()
 
 	if notify {
-		sendWS(c, map[string]any{"type": "voice_left", "channel_id": channelID})
+		event := map[string]any{"type": "voice_left", "channel_id": channelID}
+		if channelID < 0 {
+			event["call_conversation_id"] = -channelID
+		}
+		sendWS(c, event)
 	}
 	for _, peer := range peers {
-		sendWS(peer, map[string]any{
+		event := map[string]any{
 			"type":       "voice_peer_left",
 			"channel_id": channelID,
 			"user_id":    c.userID,
-		})
+		}
+		if channelID < 0 {
+			event["call_conversation_id"] = -channelID
+		}
+		sendWS(peer, event)
 	}
 	a.broadcastVoicePresence(channelID, serverID)
 }
@@ -208,7 +326,7 @@ func (a *App) voiceState(c *wsClient, userID int64, muted, deafened bool) {
 	var channelID, serverID int64
 	a.voiceMu.Lock()
 	channelID = a.voiceUserRoom[userID]
-	if channelID > 0 {
+	if channelID != 0 {
 		if room := a.voiceRooms[channelID]; room != nil {
 			if p := room.Members[userID]; p != nil && p.Client == c {
 				p.Muted = muted
@@ -218,7 +336,7 @@ func (a *App) voiceState(c *wsClient, userID int64, muted, deafened bool) {
 		}
 	}
 	a.voiceMu.Unlock()
-	if channelID > 0 && serverID > 0 {
+	if channelID != 0 && serverID > 0 {
 		a.broadcastVoicePresence(channelID, serverID)
 	}
 }
@@ -230,7 +348,7 @@ func (a *App) voiceSignal(c *wsClient, userID, toUserID int64, data json.RawMess
 	var target *wsClient
 	a.voiceMu.Lock()
 	channelID := a.voiceUserRoom[userID]
-	if channelID > 0 {
+	if channelID != 0 {
 		if room := a.voiceRooms[channelID]; room != nil {
 			if p := room.Members[toUserID]; p != nil && p.Client != c {
 				target = p.Client

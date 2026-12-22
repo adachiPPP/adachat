@@ -109,6 +109,7 @@
 		friendsTab: 'online',
 		friendQuery: '',
 		friendSearch: '',
+		directoryQuery: '',
 		dmSearch: '',
 		memberSearch: '',
 		profileCache: new Map(),
@@ -118,6 +119,7 @@
 		voice: {
 			status: 'idle',
 			channelId: null,
+			callConvId: null,
 			serverId: null,
 			muted: false,
 			deafened: false,
@@ -127,6 +129,15 @@
 			speaking: new Set(),
 			audioCtx: null,
 			meterTimer: null
+		},
+		dmCall: {
+			conversationId: null,
+			status: 'idle',
+			user: null,
+			startedAt: 0,
+			timer: null,
+			ringTimer: null,
+			incomingModal: null
 		},
 		unread: new Map(),
 		typing: new Map(),
@@ -527,7 +538,14 @@
 				continue;
 			}
 			if (line === '') {
-				container.append(h('div', { class: 'md-blank' }));
+				const restEmpty = lines.slice(i).every(l => l === '');
+				if (restEmpty || container.childElementCount === 0) {
+					i++;
+					continue;
+				}
+				if (!container.lastElementChild?.classList.contains('md-blank')) {
+					container.append(h('div', { class: 'md-blank' }));
+				}
 				i++;
 				continue;
 			}
@@ -1089,7 +1107,15 @@
 			h('div', { class: 'chat-header-actions' },
 				channel
 					? headerAction('threads', 'Threads', () => toast('threads are not in adachat yet :3'))
-					: headerAction('phone', 'Start Voice Call', () => toast('DM calls are coming soon, meow :3')),
+					: headerAction('phone',
+						state.dmCall.status !== 'idle' && state.dmCall.conversationId === active.conversationId ? 'End Call' : 'Start Voice Call',
+						() => {
+							if (state.dmCall.status !== 'idle' && state.dmCall.conversationId === active.conversationId) {
+								hangupDMCall();
+							} else {
+								startDMCall(active.user, active.conversationId);
+							}
+						}),
 				channel
 					? headerAction('bell', 'Notification Settings', () => toast('notification settings are not in adachat yet :3'))
 					: headerAction('video', 'Start Video Call', () => toast('DM video calls are coming soon, meow :3')),
@@ -1197,6 +1223,7 @@
 
 		return h('div', { class: 'chat' },
 			header,
+			dmCallBar(),
 			messages,
 			typing,
 			h('div', { class: 'composer-wrap' }, editBar, replyBar, pending, form)
@@ -1732,7 +1759,7 @@
 			const input = h('input', {
 				type: 'text',
 				class: 'gif-search-input',
-				placeholder: 'Search Tenor',
+				placeholder: 'Search KLIPY',
 				value: gifQuery
 			});
 			const status = h('div', { class: 'picker-empty' });
@@ -1742,7 +1769,7 @@
 				grid.replaceChildren();
 				status.textContent = 'loading gifs…';
 				try {
-					const results = await api('/api/tenor/search?q=' + encodeURIComponent(gifQuery));
+					const results = await api('/api/klipy/search?q=' + encodeURIComponent(gifQuery));
 					if (token !== gifToken) return;
 					status.textContent = '';
 					if (!results || results.length === 0) {
@@ -1755,7 +1782,7 @@
 						);
 						btn.addEventListener('click', () => {
 							close();
-							sendMediaAttachment(gif.gif, 'tenor-' + (gif.id || Date.now()), 'image/gif');
+							sendMediaAttachment(gif.gif, 'klipy-' + (gif.id || Date.now()), 'image/gif');
 						});
 						grid.append(btn);
 					}
@@ -1850,13 +1877,17 @@
 			['all', 'All', 0],
 			['pending', 'Pending', pending]
 		];
-		if (canModeratePlatform()) tabs.push(['reports', 'Reports', state.openReports]);
+		if (canModeratePlatform()) {
+			tabs.push(['members', 'Members', 0]);
+			tabs.push(['reports', 'Reports', state.openReports]);
+		}
 		const listHost = h('div', { class: 'friends-list-host' });
 		const paintBody = () => {
 			listHost.replaceChildren();
 			if (state.friendsTab === 'pending') listHost.append(renderPending());
 			else if (state.friendsTab === 'add') listHost.append(renderAddFriend());
 			else if (state.friendsTab === 'reports' && canModeratePlatform()) listHost.append(renderReports());
+			else if (state.friendsTab === 'members' && canModeratePlatform()) listHost.append(renderDirectory());
 			else listHost.append(renderFriendList(state.friendsTab === 'online'));
 		};
 		const searchInput = h('input', {
@@ -2082,6 +2113,89 @@
 		};
 		load();
 		return host;
+	}
+
+	function renderDirectory() {
+		const host = h('div', { class: 'directory' });
+		const input = h('input', {
+			type: 'text',
+			placeholder: 'Search all users…',
+			autocomplete: 'off',
+			value: state.directoryQuery || ''
+		});
+		const list = h('div', { class: 'directory-list' });
+		let timer = null;
+		const load = async () => {
+			list.replaceChildren(h('div', { class: 'sidebar-hint' }, 'loading users…'));
+			try {
+				const users = await api('/api/users?q=' + encodeURIComponent(state.directoryQuery || ''));
+				list.replaceChildren();
+				if (!users || users.length === 0) {
+					list.append(h('div', { class: 'sidebar-hint' }, 'No users found.'));
+					return;
+				}
+				for (const user of users) list.append(directoryRow(user, load));
+			} catch (err) {
+				list.replaceChildren(h('div', { class: 'sidebar-hint' }, err.message || 'could not load users'));
+			}
+		};
+		input.addEventListener('input', () => {
+			state.directoryQuery = input.value;
+			clearTimeout(timer);
+			timer = setTimeout(load, 220);
+		});
+		host.append(h('div', { class: 'friends-search' },
+			h('div', { class: 'search-field' }, icon('search'), input)
+		), list);
+		load();
+		return host;
+	}
+
+	function directoryRow(user, reload) {
+		const role = user.platform_role || 'user';
+		const actions = h('div', { class: 'directory-actions' });
+		actions.addEventListener('click', e => e.stopPropagation());
+		if (isPlatformOwner() && user.id !== state.me.id && role !== 'owner') {
+			const select = h('select', { class: 'input small-select' },
+				h('option', { value: 'user' }, 'User'),
+				h('option', { value: 'mod' }, 'Moderator'),
+				h('option', { value: 'admin' }, 'Admin')
+			);
+			select.value = role;
+			const apply = h('button', { class: 'btn small' }, 'Save');
+			apply.addEventListener('click', async () => {
+				apply.disabled = true;
+				try {
+					await api('/api/users/' + user.id + '/platform-role', { method: 'POST', body: { role: select.value } });
+					toast('role updated, meow', 'ok');
+					reload();
+				} catch (err) {
+					toast(err.message);
+					apply.disabled = false;
+				}
+			});
+			actions.append(select, apply);
+		} else {
+			actions.append(h('button', {
+				class: 'btn small ghost',
+				onclick: () => openProfile(user.id)
+			}, 'Profile'));
+		}
+		const name = h('div', { class: 'directory-name' }, displayName(user));
+		if (user.nameplate) name.style.color = user.nameplate;
+		const row = h('div', { class: 'directory-row' },
+			avatar(user, 32),
+			h('div', { class: 'directory-info' },
+				name,
+				h('div', { class: 'directory-tag' },
+					h('span', {}, '@' + user.username),
+					role !== 'user' ? h('span', { class: 'role-badge platform-role platform-' + role }, platformRoleLabel(role)) : null
+				)
+			),
+			actions
+		);
+		row.addEventListener('click', () => openProfile(user.id));
+		return row;
 	}
 
 	function reportRow(rep, reload) {
@@ -3875,8 +3989,11 @@
 
 	function voiceStatusPanel() {
 		if (!state.voice.channelId) return null;
-		const found = findVoiceChannel(state.voice.channelId);
-		const name = found ? found.channel.name : 'voice';
+		const isCall = !!state.voice.callConvId;
+		const found = isCall ? null : findVoiceChannel(state.voice.channelId);
+		const name = isCall
+			? 'Call with ' + (state.dmCall.user ? displayName(state.dmCall.user) : 'someone')
+			: (found ? found.channel.name : 'voice');
 		return h('div', { class: 'voice-status' },
 			h('div', { class: 'voice-status-head' },
 				icon('speaker'),
@@ -4001,9 +4118,8 @@
 		);
 	}
 
-	async function joinVoice(channel) {
-		if (!channel) return;
-		if (state.voice.status === 'joined' && state.voice.channelId === channel.id) return;
+	async function connectVoice({ channelId, callConvId, serverId }) {
+		if (!channelId && !callConvId) return;
 		if (state.voice.status !== 'idle') await leaveVoice(true);
 		if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
 			toast('websocket is not connected, meow');
@@ -4013,8 +4129,9 @@
 			toast('this browser cannot do microphone stuff :3');
 			return;
 		}
-		state.voice.channelId = channel.id;
-		state.voice.serverId = activeServer()?.id || null;
+		state.voice.channelId = callConvId ? -callConvId : channelId;
+		state.voice.callConvId = callConvId || null;
+		state.voice.serverId = serverId || null;
 		state.voice.status = 'connecting';
 		renderSidebar();
 		if (state.active?.kind === 'voice') renderMain();
@@ -4026,7 +4143,10 @@
 			state.voice.localStream = stream;
 			applyVoiceTrackState();
 			startVoiceMeter(String(state.me.id), stream);
-			if (!sendVoice({ type: 'voice_join', channel_id: channel.id })) {
+			const payload = callConvId
+				? { type: 'voice_join', call_conversation_id: callConvId }
+				: { type: 'voice_join', channel_id: channelId };
+			if (!sendVoice(payload)) {
 				cleanupVoice();
 				renderSidebar();
 				if (state.active?.kind === 'voice') renderMain();
@@ -4038,6 +4158,12 @@
 			if (state.active?.kind === 'voice') renderMain();
 			toast('microphone access was denied or failed');
 		}
+	}
+
+	async function joinVoice(channel) {
+		if (!channel) return;
+		if (state.voice.status === 'joined' && state.voice.channelId === channel.id) return;
+		await connectVoice({ channelId: channel.id, serverId: activeServer()?.id || null });
 	}
 
 	function leaveVoice(quiet) {
@@ -4075,7 +4201,137 @@
 		state.voice.speaking.clear();
 		state.voice.status = 'idle';
 		state.voice.channelId = null;
+		state.voice.callConvId = null;
 		state.voice.serverId = null;
+	}
+
+	function callDurationText() {
+		if (!state.dmCall.startedAt) return '0:00';
+		const secs = Math.max(0, Math.floor((Date.now() - state.dmCall.startedAt) / 1000));
+		return Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+	}
+
+	function startCallTimer() {
+		if (state.dmCall.timer) return;
+		state.dmCall.timer = setInterval(() => {
+			document.querySelectorAll('[data-call-timer]').forEach(el => {
+				el.textContent = callDurationText();
+			});
+		}, 1000);
+	}
+
+	function resetDMCall(render = true) {
+		if (state.dmCall.incomingModal) {
+			try { state.dmCall.incomingModal.close(); } catch {}
+		}
+		if (state.dmCall.timer) clearInterval(state.dmCall.timer);
+		if (state.dmCall.ringTimer) clearTimeout(state.dmCall.ringTimer);
+		state.dmCall = {
+			conversationId: null,
+			status: 'idle',
+			user: null,
+			startedAt: 0,
+			timer: null,
+			ringTimer: null,
+			incomingModal: null
+		};
+		if (render) renderMain();
+	}
+
+	function startDMCall(user, conversationId) {
+		if (!user || !conversationId || state.dmCall.status !== 'idle') return;
+		if (!sendVoice({ type: 'dm_call_start', conversation_id: conversationId })) {
+			toast('websocket is not connected, meow');
+			return;
+		}
+		state.dmCall.conversationId = conversationId;
+		state.dmCall.user = user;
+		state.dmCall.status = 'ringing';
+		state.dmCall.ringTimer = setTimeout(() => {
+			if (state.dmCall.status === 'ringing' && state.dmCall.conversationId === conversationId) {
+				sendVoice({ type: 'dm_call_cancel', conversation_id: conversationId });
+				toast('no answer, meow');
+				resetDMCall();
+			}
+		}, 45000);
+		renderMain();
+	}
+
+	function acceptDMCall() {
+		const conversationId = state.dmCall.conversationId;
+		if (!conversationId) return;
+		if (state.dmCall.incomingModal) {
+			state.dmCall.incomingModal.close();
+			state.dmCall.incomingModal = null;
+		}
+		sendVoice({ type: 'dm_call_accept', conversation_id: conversationId });
+		const dm = state.dms.find(d => d.conversation_id === conversationId);
+		if (dm && !(state.active?.kind === 'dm' && state.active.conversationId === conversationId)) {
+			openConversation({ kind: 'dm', conversationId, user: dm.user, name: dm.user.username });
+		}
+		state.dmCall.status = 'active';
+		state.dmCall.startedAt = Date.now();
+		startCallTimer();
+		connectVoice({ callConvId: conversationId });
+		renderMain();
+	}
+
+	function declineDMCall() {
+		if (state.dmCall.conversationId) sendVoice({ type: 'dm_call_decline', conversation_id: state.dmCall.conversationId });
+		resetDMCall();
+	}
+
+	function cancelDMCall() {
+		if (state.dmCall.conversationId) sendVoice({ type: 'dm_call_cancel', conversation_id: state.dmCall.conversationId });
+		resetDMCall();
+	}
+
+	function hangupDMCall() {
+		if (state.voice.callConvId) leaveVoice(true);
+		resetDMCall();
+	}
+
+	function dmCallBar() {
+		const call = state.dmCall;
+		if (call.status === 'idle' || !call.user) return null;
+		if (state.active?.kind !== 'dm' || state.active.conversationId !== call.conversationId) return null;
+		const name = h('div', { class: 'dm-call-name' }, displayName(call.user));
+		if (call.user.nameplate) name.style.color = call.user.nameplate;
+		const statusText = call.status === 'ringing' ? 'Ringing…' : call.status === 'incoming' ? 'Incoming call…' : 'In call';
+		const controls = h('div', { class: 'dm-call-controls' });
+		if (call.status === 'ringing') {
+			controls.append(h('button', { class: 'dm-call-btn end', title: 'Cancel', onclick: cancelDMCall }, icon('phone')));
+		} else if (call.status === 'incoming') {
+			controls.append(
+				h('button', { class: 'dm-call-btn end', title: 'Decline', onclick: declineDMCall }, icon('phone')),
+				h('button', { class: 'dm-call-btn ok', title: 'Accept', onclick: acceptDMCall }, icon('phone'))
+			);
+		} else {
+			controls.append(
+				h('button', {
+					class: 'dm-call-btn' + (state.voice.muted ? ' active' : ''),
+					title: state.voice.muted ? 'Unmute' : 'Mute',
+					onclick: toggleVoiceMute
+				}, icon('mic')),
+				h('button', {
+					class: 'dm-call-btn' + (state.voice.deafened ? ' active' : ''),
+					title: state.voice.deafened ? 'Undeafen' : 'Deafen',
+					onclick: toggleVoiceDeafen
+				}, icon('headphones')),
+				h('button', { class: 'dm-call-btn end', title: 'Hang up', onclick: hangupDMCall }, icon('phone'))
+			);
+		}
+		return h('div', { class: 'dm-call-bar' },
+			avatar(call.user, 32),
+			h('div', { class: 'dm-call-info' },
+				name,
+				h('div', { class: 'dm-call-status' },
+					statusText,
+					call.status === 'active' ? h('span', { class: 'dm-call-timer', dataset: { callTimer: '1' } }, callDurationText()) : null
+				)
+			),
+			controls
+		);
 	}
 
 	function applyVoiceTrackState() {
@@ -4294,9 +4550,72 @@
 	function handleVoicePeerLeft(data) {
 		if (!data || !data.user_id) return;
 		closeVoicePeer(data.user_id);
+		if (state.voice.callConvId && state.voice.peers.size === 0 && state.dmCall.status === 'active') {
+			toast('call ended, meow');
+			leaveVoice(true);
+			resetDMCall();
+		}
+	}
+
+	function handleDMCallEvent(data) {
+		switch (data.type) {
+			case 'dm_call_incoming': {
+				if (state.dmCall.status !== 'idle') {
+					sendVoice({ type: 'dm_call_decline', conversation_id: data.conversation_id });
+					return;
+				}
+				const from = data.from;
+				if (!from) return;
+				state.dmCall.conversationId = data.conversation_id;
+				state.dmCall.user = from;
+				state.dmCall.status = 'incoming';
+				const m = showModal({
+					title: 'Incoming call',
+					subtitle: displayName(from),
+					body: h('div', { class: 'incoming-call' },
+						avatar(from, 64),
+						h('p', {}, 'wants to call you :3')
+					),
+					actions: [
+						{ label: 'Decline', onClick: () => { m.close(); declineDMCall(); } },
+						{ label: 'Accept', class: 'primary', onClick: () => { m.close(); acceptDMCall(); } }
+					]
+				});
+				state.dmCall.incomingModal = m;
+				renderMain();
+				break;
+			}
+			case 'dm_call_accepted': {
+				if (state.dmCall.status !== 'ringing' || state.dmCall.conversationId !== data.conversation_id) return;
+				if (data.user) state.dmCall.user = data.user;
+				if (state.dmCall.ringTimer) clearTimeout(state.dmCall.ringTimer);
+				state.dmCall.status = 'active';
+				state.dmCall.startedAt = Date.now();
+				startCallTimer();
+				connectVoice({ callConvId: data.conversation_id });
+				renderMain();
+				break;
+			}
+			case 'dm_call_declined':
+				toast('call declined, meow');
+				resetDMCall();
+				break;
+			case 'dm_call_cancelled':
+				toast('call cancelled');
+				resetDMCall();
+				break;
+			case 'dm_call_failed':
+				toast(data.reason || 'could not start the call');
+				resetDMCall();
+				break;
+		}
 	}
 
 	function handleVoiceEvent(data) {
+		if (data.type.startsWith('dm_call_')) {
+			handleDMCallEvent(data);
+			return;
+		}
 		switch (data.type) {
 			case 'voice_joined':
 				handleVoiceJoined(data);
@@ -4351,6 +4670,7 @@
 				if (state.active?.kind === 'voice') renderMain();
 				toast('voice disconnected, meow');
 			}
+			if (state.dmCall.status !== 'idle') resetDMCall();
 			if (state.booted) {
 				const delay = state.wsDelay;
 				state.wsDelay = Math.min(state.wsDelay * 1.5, 10000);
@@ -4364,7 +4684,7 @@
 
 	function handleWS(data) {
 		if (!data || !data.type) return;
-		if (data.type.startsWith('voice_')) {
+		if (data.type.startsWith('voice_') || data.type.startsWith('dm_call_')) {
 			handleVoiceEvent(data);
 			return;
 		}

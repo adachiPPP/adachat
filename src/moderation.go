@@ -467,6 +467,40 @@ func (a *App) handleSetPlatformRole(w http.ResponseWriter, r *http.Request, me *
 	writeJSON(w, http.StatusOK, map[string]string{"role": role})
 }
 
+type apiDirectoryUser struct {
+	apiUser
+	PlatformRole string `json:"platform_role"`
+	Status       string `json:"status"`
+}
+
+func (a *App) handleDirectoryUsers(w http.ResponseWriter, r *http.Request, me *apiUser) {
+	if !a.canModeratePlatform(r.Context(), me.ID) {
+		jsonErr(w, http.StatusForbidden, "moderators only")
+		return
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	like := "%" + strings.ToLower(q) + "%"
+	rows, err := a.db.QueryContext(r.Context(), `
+		SELECT id, username, display_name, avatar_url, nameplate, platform_role, status
+		FROM users
+		WHERE ? = '' OR lower(username) LIKE ? OR lower(display_name) LIKE ?
+		ORDER BY CASE platform_role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'mod' THEN 2 ELSE 3 END, lower(username)
+		LIMIT 200`, q, like, like)
+	if err != nil {
+		jsonErr(w, http.StatusInternalServerError, "could not load users")
+		return
+	}
+	defer rows.Close()
+	out := make([]apiDirectoryUser, 0)
+	for rows.Next() {
+		var u apiDirectoryUser
+		if rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.AvatarURL, &u.Nameplate, &u.PlatformRole, &u.Status) == nil {
+			out = append(out, u)
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (a *App) handleModerationHistory(w http.ResponseWriter, r *http.Request, me *apiUser) {
 	if !a.canModeratePlatform(r.Context(), me.ID) {
 		jsonErr(w, http.StatusForbidden, "moderators only")

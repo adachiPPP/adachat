@@ -35,7 +35,7 @@ type Config struct {
 	EncryptionKey     string `json:"encryption_key"`
 	DBPath            string `json:"db_path"`
 	StaticDir         string `json:"static_dir"`
-	TenorAPIKey       string `json:"tenor_api_key"`
+	KlipyAPIKey       string `json:"klipy_api_key"`
 }
 
 type App struct {
@@ -185,11 +185,12 @@ func main() {
 	mux.HandleFunc("POST /api/reports", a.auth(a.handleCreateReport))
 	mux.HandleFunc("GET /api/reports", a.auth(a.handleListReports))
 	mux.HandleFunc("POST /api/reports/{reportID}/resolve", a.auth(a.handleResolveReport))
+	mux.HandleFunc("GET /api/users", a.auth(a.handleDirectoryUsers))
 	mux.HandleFunc("POST /api/users/{userID}/moderate", a.auth(a.handleModerateUser))
 	mux.HandleFunc("POST /api/users/{userID}/platform-role", a.auth(a.handleSetPlatformRole))
 	mux.HandleFunc("GET /api/users/{userID}/moderation", a.auth(a.handleModerationHistory))
-	mux.HandleFunc("GET /api/tenor/search", a.auth(a.handleTenorSearch))
-	mux.HandleFunc("GET /api/tenor/media", a.auth(a.handleTenorMedia))
+	mux.HandleFunc("GET /api/klipy/search", a.auth(a.handleKlipySearch))
+	mux.HandleFunc("GET /api/klipy/media", a.auth(a.handleKlipyMedia))
 	mux.HandleFunc("POST /api/invites/{code}", a.auth(a.handleJoinInvite))
 	mux.HandleFunc("GET /api/conversations/{convID}/messages", a.auth(a.handleGetMessages))
 	mux.HandleFunc("POST /api/conversations/{convID}/messages", a.auth(a.handleSendMessage))

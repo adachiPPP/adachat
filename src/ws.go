@@ -206,26 +206,39 @@ func (a *App) readPump(c *wsClient, u *apiUser) {
 			return
 		}
 		var in struct {
-			Type           string          `json:"type"`
-			ConversationID int64           `json:"conversation_id"`
-			ChannelID      int64           `json:"channel_id"`
-			ToUserID       int64           `json:"to_user_id"`
-			Muted          bool            `json:"muted"`
-			Deafened       bool            `json:"deafened"`
-			Data           json.RawMessage `json:"data"`
+			Type               string          `json:"type"`
+			ConversationID     int64           `json:"conversation_id"`
+			ChannelID          int64           `json:"channel_id"`
+			CallConversationID int64           `json:"call_conversation_id"`
+			ToUserID           int64           `json:"to_user_id"`
+			Muted              bool            `json:"muted"`
+			Deafened           bool            `json:"deafened"`
+			Data               json.RawMessage `json:"data"`
 		}
 		if json.Unmarshal(data, &in) != nil {
 			continue
 		}
 		switch in.Type {
 		case "voice_join":
-			a.voiceJoin(c, u, in.ChannelID)
+			if in.CallConversationID > 0 {
+				a.dmCallJoin(c, u, in.CallConversationID)
+			} else {
+				a.voiceJoin(c, u, in.ChannelID)
+			}
 		case "voice_leave":
 			a.voiceLeave(c, true)
 		case "voice_state":
 			a.voiceState(c, u.ID, in.Muted, in.Deafened)
 		case "voice_signal":
 			a.voiceSignal(c, u.ID, in.ToUserID, in.Data)
+		case "dm_call_start":
+			a.dmCallStart(c, u, in.ConversationID)
+		case "dm_call_accept":
+			a.dmCallRelay(c, u, in.ConversationID, "dm_call_accepted")
+		case "dm_call_decline":
+			a.dmCallRelay(c, u, in.ConversationID, "dm_call_declined")
+		case "dm_call_cancel":
+			a.dmCallRelay(c, u, in.ConversationID, "dm_call_cancelled")
 		case "typing":
 			if in.ConversationID <= 0 {
 				continue

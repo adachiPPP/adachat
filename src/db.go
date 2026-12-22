@@ -41,6 +41,11 @@ func initSchema(db *sql.DB) error {
 			pronouns TEXT NOT NULL DEFAULT '',
 			password_hash TEXT NOT NULL DEFAULT '',
 			auth_source TEXT NOT NULL DEFAULT 'forgejo',
+			platform_role TEXT NOT NULL DEFAULT 'user',
+			moderation_kind TEXT NOT NULL DEFAULT '',
+			moderation_reason TEXT NOT NULL DEFAULT '',
+			moderation_until INTEGER NOT NULL DEFAULT 0,
+			moderation_permanent INTEGER NOT NULL DEFAULT 0,
 			status TEXT NOT NULL DEFAULT 'online',
 			text_size INTEGER NOT NULL DEFAULT 14,
 			theme_a TEXT NOT NULL DEFAULT '#2563eb',
@@ -162,6 +167,30 @@ func initSchema(db *sql.DB) error {
 			created_at INTEGER NOT NULL,
 			UNIQUE(server_id, name)
 		)`,
+		`CREATE TABLE IF NOT EXISTS reports (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			target_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			message_id INTEGER NOT NULL DEFAULT 0,
+			conversation_id INTEGER NOT NULL DEFAULT 0,
+			reason TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'open',
+			handled_by INTEGER NOT NULL DEFAULT 0,
+			handled_at INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, created_at)`,
+		`CREATE TABLE IF NOT EXISTS moderation_actions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			target_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			moderator_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			action TEXT NOT NULL,
+			reason TEXT NOT NULL DEFAULT '',
+			duration_seconds INTEGER NOT NULL DEFAULT 0,
+			until INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_moderation_target ON moderation_actions(target_id, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id)`,
 		`CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_id, status)`,
 		`CREATE INDEX IF NOT EXISTS idx_member_roles_role ON member_roles(role_id)`,
@@ -188,6 +217,11 @@ func initSchema(db *sql.DB) error {
 		{"users", "pronouns", "pronouns TEXT NOT NULL DEFAULT ''"},
 		{"users", "password_hash", "password_hash TEXT NOT NULL DEFAULT ''"},
 		{"users", "auth_source", "auth_source TEXT NOT NULL DEFAULT 'forgejo'"},
+		{"users", "platform_role", "platform_role TEXT NOT NULL DEFAULT 'user'"},
+		{"users", "moderation_kind", "moderation_kind TEXT NOT NULL DEFAULT ''"},
+		{"users", "moderation_reason", "moderation_reason TEXT NOT NULL DEFAULT ''"},
+		{"users", "moderation_until", "moderation_until INTEGER NOT NULL DEFAULT 0"},
+		{"users", "moderation_permanent", "moderation_permanent INTEGER NOT NULL DEFAULT 0"},
 		{"servers", "icon", "icon TEXT NOT NULL DEFAULT ''"},
 		{"channels", "kind", "kind TEXT NOT NULL DEFAULT 'text'"},
 		{"messages", "edited_at", "edited_at INTEGER NOT NULL DEFAULT 0"},
@@ -205,7 +239,29 @@ func initSchema(db *sql.DB) error {
 	if err := migrateServerMemberModRole(db); err != nil {
 		return err
 	}
+	if err := ensurePlatformOwner(db); err != nil {
+		return err
+	}
 	return nil
+}
+
+func ensurePlatformOwner(db *sql.DB) error {
+	var owners int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM users WHERE platform_role = 'owner'`).Scan(&owners); err != nil {
+		return err
+	}
+	if owners > 0 {
+		return nil
+	}
+	res, err := db.Exec(`UPDATE users SET platform_role = 'owner' WHERE id = (SELECT id FROM users WHERE lower(username) = 'adachi' ORDER BY id LIMIT 1)`)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		return nil
+	}
+	_, err = db.Exec(`UPDATE users SET platform_role = 'owner' WHERE id = (SELECT id FROM users ORDER BY id LIMIT 1)`)
+	return err
 }
 
 func migrateServerMemberModRole(db *sql.DB) error {

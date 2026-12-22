@@ -131,16 +131,18 @@ type apiMessage struct {
 
 type apiProfile struct {
 	apiUser
-	Bio        string   `json:"bio"`
-	Banner     string   `json:"banner"`
-	BannerURL  string   `json:"banner_url,omitempty"`
-	ThemeA     string   `json:"theme_a"`
-	ThemeB     string   `json:"theme_b"`
-	Status     string   `json:"status"`
-	AuthSource string   `json:"auth_source,omitempty"`
-	Pronouns   string   `json:"pronouns"`
-	ServerRole string   `json:"server_role,omitempty"`
-	CustomRole *apiRole `json:"custom_role,omitempty"`
+	Bio          string          `json:"bio"`
+	Banner       string          `json:"banner"`
+	BannerURL    string          `json:"banner_url,omitempty"`
+	ThemeA       string          `json:"theme_a"`
+	ThemeB       string          `json:"theme_b"`
+	Status       string          `json:"status"`
+	AuthSource   string          `json:"auth_source,omitempty"`
+	Pronouns     string          `json:"pronouns"`
+	PlatformRole string          `json:"platform_role"`
+	Moderation   *apiRestriction `json:"moderation,omitempty"`
+	ServerRole   string          `json:"server_role,omitempty"`
+	CustomRole   *apiRole        `json:"custom_role,omitempty"`
 }
 
 type userSettings struct {
@@ -163,14 +165,16 @@ type apiSearchUser struct {
 }
 
 type bootstrapResponse struct {
-	User       *apiUser        `json:"user"`
-	Servers    []apiServer     `json:"servers"`
-	Friends    []apiFriend     `json:"friends"`
-	Requests   []apiRequest    `json:"requests"`
-	DMs        []apiDM         `json:"dms"`
-	Presence   []presenceEntry `json:"presence"`
-	MyStatus   string          `json:"my_status"`
-	MySettings userSettings    `json:"my_settings"`
+	User           *apiUser        `json:"user"`
+	Servers        []apiServer     `json:"servers"`
+	Friends        []apiFriend     `json:"friends"`
+	Requests       []apiRequest    `json:"requests"`
+	DMs            []apiDM         `json:"dms"`
+	Presence       []presenceEntry `json:"presence"`
+	MyStatus       string          `json:"my_status"`
+	MySettings     userSettings    `json:"my_settings"`
+	MyPlatformRole string          `json:"my_platform_role"`
+	OpenReports    int             `json:"open_reports"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -217,6 +221,9 @@ func (a *App) handleGetProfile(w http.ResponseWriter, r *http.Request, me *apiUs
 		return
 	}
 	p := *profile
+	if targetID == me.ID || a.canModeratePlatform(r.Context(), me.ID) {
+		p.Moderation = a.platformModerationSummary(r.Context(), targetID)
+	}
 	if sidStr := r.URL.Query().Get("server_id"); sidStr != "" {
 		sid, err := strconv.ParseInt(sidStr, 10, 64)
 		if err == nil && sid > 0 {
@@ -249,9 +256,9 @@ func (a *App) loadProfile(ctx context.Context, userID int64) (*apiProfile, error
 	var p apiProfile
 	var customBanner string
 	err := a.db.QueryRowContext(ctx, `
-		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner, auth_source, pronouns
+		SELECT id, username, display_name, avatar_url, nameplate, bio, banner, status, theme_a, theme_b, custom_banner, auth_source, pronouns, platform_role
 		FROM users WHERE id = ?`, userID).
-		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner, &p.AuthSource, &p.Pronouns)
+		Scan(&p.ID, &p.Username, &p.DisplayName, &p.AvatarURL, &p.Nameplate, &p.Bio, &p.Banner, &p.Status, &p.ThemeA, &p.ThemeB, &customBanner, &p.AuthSource, &p.Pronouns, &p.PlatformRole)
 	if err != nil {
 		return nil, err
 	}
@@ -955,6 +962,10 @@ func (a *App) handleBootstrap(w http.ResponseWriter, r *http.Request, me *apiUse
 		Presence:   make([]presenceEntry, 0),
 		MyStatus:   a.userStatus(ctx, me.ID),
 		MySettings: a.userSettings(ctx, me.ID),
+	}
+	resp.MyPlatformRole = a.platformRole(ctx, me.ID)
+	if roleRank(resp.MyPlatformRole) >= 1 {
+		_ = a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM reports WHERE status = 'open'`).Scan(&resp.OpenReports)
 	}
 
 	type serverRow struct {

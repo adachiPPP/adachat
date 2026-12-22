@@ -92,6 +92,8 @@
 		presence: new Map(),
 		mobile: new Set(),
 		myStatus: 'online',
+		myPlatformRole: 'user',
+		openReports: 0,
 		mySettings: { text_size: 14, theme_a: '#2563eb', theme_b: '#0b1220', nameplate: '', auto_purge: false },
 		pendingFiles: [],
 		replyTo: null,
@@ -200,6 +202,49 @@
 	function isOnline(userID) {
 		const s = statusFor(userID);
 		return s === 'online' || s === 'idle' || s === 'dnd';
+	}
+
+	function platformRank(role) {
+		switch (role) {
+			case 'owner': return 3;
+			case 'admin': return 2;
+			case 'mod': return 1;
+			default: return 0;
+		}
+	}
+
+	function canModeratePlatform() {
+		return platformRank(state.myPlatformRole) >= 1;
+	}
+
+	function canAdminPlatform() {
+		return platformRank(state.myPlatformRole) >= 2;
+	}
+
+	function isPlatformOwner() {
+		return platformRank(state.myPlatformRole) >= 3;
+	}
+
+	function platformRoleLabel(role) {
+		switch (role) {
+			case 'owner': return 'Owner';
+			case 'admin': return 'Admin';
+			case 'mod': return 'Moderator';
+			default: return '';
+		}
+	}
+
+	function moderationActive(moderation) {
+		if (!moderation) return false;
+		return !!moderation.permanent || Number(moderation.until || 0) > Date.now() / 1000;
+	}
+
+	function restrictionLabel(moderation) {
+		if (!moderation) return '';
+		const kind = moderation.kind === 'ban' ? 'Banned' : 'Suspended';
+		if (moderation.permanent) return kind + ' permanently';
+		if (moderation.until) return kind + ' until ' + new Date(moderation.until * 1000).toLocaleString();
+		return kind;
 	}
 
 	function statusLabel(status) {
@@ -684,6 +729,8 @@
 		state.presence = new Map((data.presence || []).map(p => [p.user_id, p.status]));
 		state.mobile = new Set((data.presence || []).filter(p => p.mobile).map(p => p.user_id));
 		state.myStatus = data.my_status || 'online';
+		state.myPlatformRole = data.my_platform_role || 'user';
+		state.openReports = data.open_reports || 0;
 		state.mySettings = data.my_settings || { text_size: 14, theme_a: '#2563eb', theme_b: '#0b1220', nameplate: '', auto_purge: false };
 		if (state.mySettings.nameplate) state.me.nameplate = state.mySettings.nameplate;
 		applyUserSettings();
@@ -1803,11 +1850,13 @@
 			['all', 'All', 0],
 			['pending', 'Pending', pending]
 		];
+		if (canModeratePlatform()) tabs.push(['reports', 'Reports', state.openReports]);
 		const listHost = h('div', { class: 'friends-list-host' });
 		const paintBody = () => {
 			listHost.replaceChildren();
 			if (state.friendsTab === 'pending') listHost.append(renderPending());
 			else if (state.friendsTab === 'add') listHost.append(renderAddFriend());
+			else if (state.friendsTab === 'reports' && canModeratePlatform()) listHost.append(renderReports());
 			else listHost.append(renderFriendList(state.friendsTab === 'online'));
 		};
 		const searchInput = h('input', {
@@ -2007,6 +2056,165 @@
 			wrap.append(row);
 		}
 		return wrap;
+	}
+
+	function renderReports() {
+		const host = h('div', { class: 'reports' });
+		const load = async () => {
+			host.replaceChildren(h('div', { class: 'sidebar-hint' }, 'loading reports…'));
+			try {
+				const reports = await api('/api/reports');
+				host.replaceChildren();
+				if (!reports || reports.length === 0) {
+					host.append(h('div', { class: 'empty' },
+						h('h3', {}, 'No open reports'),
+						h('p', {}, 'All clean, meow :3')
+					));
+					return;
+				}
+				for (const rep of reports) host.append(reportRow(rep, load));
+			} catch (err) {
+				host.replaceChildren(h('div', { class: 'empty' },
+					h('h3', {}, 'Could not load reports'),
+					h('p', {}, err.message || 'try again later')
+				));
+			}
+		};
+		load();
+		return host;
+	}
+
+	function reportRow(rep, reload) {
+		const when = new Date((rep.created_at || 0) * 1000).toLocaleString();
+		const target = rep.target || { id: 0, username: 'unknown' };
+		const reporter = rep.reporter || { id: 0, username: 'unknown' };
+		const actionBtn = (label, cls, onClick) => h('button', {
+			class: 'btn small ' + (cls || ''),
+			onclick: onClick
+		}, label);
+		return h('div', { class: 'report-card' },
+			h('div', { class: 'report-head' },
+				avatar(reporter, 24, { status: false }),
+				h('span', { class: 'report-reporter clickable', onclick: () => openProfile(reporter.id) }, displayName(reporter)),
+				h('span', { class: 'report-arrow' }, '→'),
+				avatar(target, 24, { status: false }),
+				h('span', { class: 'report-target clickable', onclick: () => openProfile(target.id) }, displayName(target)),
+				h('span', { class: 'report-time' }, when)
+			),
+			rep.message_preview ? h('div', { class: 'report-preview' }, rep.message_preview) : null,
+			rep.reason ? h('div', { class: 'report-reason' }, rep.reason) : null,
+			h('div', { class: 'report-actions' },
+				actionBtn('View user', '', () => openProfile(target.id)),
+				target.id === state.me.id ? null : actionBtn('Warn', '', () => openModerationModal(target, 'warn', reload)),
+				target.id === state.me.id ? null : actionBtn('Suspend', '', () => openModerationModal(target, 'suspend', reload)),
+				target.id !== state.me.id && canAdminPlatform() ? actionBtn('Ban', 'danger', () => openModerationModal(target, 'ban', reload)) : null,
+				actionBtn('Dismiss', 'ghost', async () => {
+					try {
+						await api('/api/reports/' + rep.id + '/resolve', { method: 'POST', body: { status: 'dismissed' } });
+						state.openReports = Math.max(0, state.openReports - 1);
+						toast('Report dismissed', 'ok');
+						reload();
+					} catch (err) {
+						toast(err.message);
+					}
+				})
+			)
+		);
+	}
+
+	function openModerationModal(target, action, onDone) {
+		const isPunish = action === 'suspend' || action === 'ban';
+		const titles = { warn: 'Warn user', suspend: 'Suspend user', ban: 'Ban user', lift: 'Lift punishment' };
+		const reason = h('textarea', {
+			class: 'input',
+			rows: '3',
+			maxlength: '300',
+			placeholder: action === 'lift' ? 'optional note…' : 'why, meow?'
+		});
+		const duration = h('select', { class: 'input' },
+			h('option', { value: '300' }, '5 minutes'),
+			h('option', { value: '600' }, '10 minutes'),
+			h('option', { value: '3600' }, '1 hour'),
+			h('option', { value: '21600' }, '6 hours'),
+			h('option', { value: '86400' }, '1 day'),
+			h('option', { value: '259200' }, '3 days'),
+			h('option', { value: '604800' }, '7 days'),
+			h('option', { value: '2592000' }, '30 days'),
+			h('option', { value: 'perm' }, 'Permanent')
+		);
+		duration.value = '86400';
+		const body = h('div', {},
+			isPunish ? h('div', { class: 'field' }, h('label', {}, 'Duration'), duration) : null,
+			h('div', { class: 'field' }, h('label', {}, 'Reason'), reason)
+		);
+		const m = showModal({
+			title: titles[action] || 'Moderate',
+			subtitle: displayName(target),
+			body,
+			actions: [
+				{ label: 'Cancel', onClick: () => m.close() },
+				{
+					label: action === 'lift' ? 'Lift' : action === 'warn' ? 'Warn' : action === 'suspend' ? 'Suspend' : 'Ban',
+					class: action === 'warn' ? 'primary' : 'danger',
+					onClick: async () => {
+						try {
+							const value = duration.value;
+							await api(`/api/users/${target.id}/moderate`, {
+								method: 'POST',
+								body: {
+									action,
+									reason: reason.value.trim(),
+									duration_seconds: isPunish && value !== 'perm' ? Number(value) : 0,
+									permanent: isPunish && value === 'perm'
+								}
+							});
+							toast('done, meow :3', 'ok');
+							m.close();
+							if (onDone) onDone();
+						} catch (err) {
+							toast(err.message);
+						}
+					}
+				}
+			]
+		});
+	}
+
+	function openReportModal(opts) {
+		const target = opts.target;
+		if (!target) return;
+		const reason = h('textarea', {
+			class: 'input',
+			rows: '4',
+			maxlength: '500',
+			placeholder: 'what happened? links and details help :3'
+		});
+		const m = showModal({
+			title: 'Report',
+			subtitle: opts.messageId ? `message from ${displayName(target)}` : displayName(target),
+			body: h('div', { class: 'field' }, h('label', {}, 'Reason'), reason),
+			actions: [
+				{ label: 'Cancel', onClick: () => m.close() },
+				{
+					label: 'Send report', class: 'primary', onClick: async () => {
+						try {
+							await api('/api/reports', {
+								method: 'POST',
+								body: {
+									target_user_id: target.id,
+									message_id: opts.messageId || 0,
+									reason: reason.value.trim()
+								}
+							});
+							toast('report sent, thank you :3', 'ok');
+							m.close();
+						} catch (err) {
+							toast(err.message);
+						}
+					}
+				}
+			]
+		});
 	}
 
 	const searchTokens = new WeakMap();
@@ -2424,6 +2632,11 @@
 				roles.push(h('span', { class: 'role-badge system-role' },
 					p.server_role === 'owner' ? 'Owner' : p.server_role === 'admin' ? 'Admin' : p.server_role === 'mod' ? 'Moderator' : 'Member'));
 			}
+			const targetPlatformRole = p.platform_role || 'user';
+			if (targetPlatformRole !== 'user') {
+				roles.push(h('span', { class: 'role-badge platform-role platform-' + targetPlatformRole },
+					platformRoleLabel(targetPlatformRole)));
+			}
 			const mobileBadge = state.mobile.has(p.id)
 				? h('span', { class: 'profile-mobile-badge', title: 'On mobile' }, icon('phone'))
 				: null;
@@ -2460,6 +2673,63 @@
 					),
 					roles.length ? h('div', { class: 'profile-roles' }, ...roles) : null,
 					actions,
+					(() => {
+						if (p.id === state.me.id || !canModeratePlatform()) return null;
+						if (platformRank(targetPlatformRole) >= platformRank(state.myPlatformRole)) return null;
+						const reopen = () => { close(); openProfile(userID, serverID); };
+						const restricted = moderationActive(p.moderation);
+						const controls = h('div', { class: 'moderation-actions' },
+							h('button', { class: 'btn small', onclick: () => openModerationModal(p, 'warn', reopen) }, 'Warn'),
+							h('button', { class: 'btn small', onclick: () => openModerationModal(p, 'suspend', reopen) }, 'Suspend'),
+							canAdminPlatform() ? h('button', { class: 'btn small danger', onclick: () => openModerationModal(p, 'ban', reopen) }, 'Ban') : null,
+							restricted ? h('button', { class: 'btn small ghost', onclick: () => openModerationModal(p, 'lift', reopen) }, 'Lift') : null
+						);
+						if (isPlatformOwner()) {
+							const roleSelect = h('select', { class: 'input small-select' },
+								h('option', { value: 'user' }, 'User'),
+								h('option', { value: 'mod' }, 'Moderator'),
+								h('option', { value: 'admin' }, 'Admin')
+							);
+							roleSelect.value = targetPlatformRole;
+							controls.append(h('div', { class: 'platform-role-row' },
+								roleSelect,
+								h('button', {
+									class: 'btn small',
+									onclick: async () => {
+										try {
+											await api(`/api/users/${p.id}/platform-role`, { method: 'POST', body: { role: roleSelect.value } });
+											toast('role updated, meow', 'ok');
+											reopen();
+										} catch (err) {
+											toast(err.message);
+										}
+									}
+								}, 'Apply role')
+							));
+						}
+						const historyBox = h('div', { class: 'moderation-history' });
+						api(`/api/users/${p.id}/moderation`).then(list => {
+							if (!list || !list.length) return;
+							historyBox.append(h('div', { class: 'moderation-history-title' }, 'Recent actions'));
+							for (const entry of list.slice(0, 5)) {
+								historyBox.append(h('div', { class: 'moderation-history-row' },
+									h('span', { class: 'moderation-history-action' }, entry.action),
+									h('span', { class: 'moderation-history-reason' }, entry.reason || ''),
+									h('span', { class: 'moderation-history-meta' },
+										(entry.moderator?.username || '?') + ' · ' + new Date(entry.created_at * 1000).toLocaleDateString())
+								));
+							}
+						}).catch(() => {});
+						return h('div', { class: 'profile-section moderation-section' },
+							h('div', { class: 'profile-section-title' }, 'Moderation'),
+							restricted ? h('div', { class: 'moderation-status' },
+								h('span', { class: 'moderation-kind' }, restrictionLabel(p.moderation)),
+								p.moderation.reason ? h('span', { class: 'moderation-reason' }, p.moderation.reason) : null
+							) : null,
+							controls,
+							historyBox
+						);
+					})(),
 					h('div', { class: 'profile-section' },
 						h('div', { class: 'profile-section-title' }, 'About Me'),
 						h('div', { class: 'profile-bio' }, p.bio || 'This user hasn’t written a bio yet.')
@@ -2489,7 +2759,11 @@
 						copyText(`${location.origin}/#/user/${p.id}`);
 						toast('Profile link copied', 'ok');
 					}
-				}, 'Share Profile')
+				}, 'Share Profile'),
+				p.id === state.me.id ? null : h('button', {
+					class: 'btn',
+					onclick: () => openReportModal({ target: p })
+				}, 'Report User')
 			);
 			if (p.id === state.me.id) {
 				actions.prepend(h('button', {
@@ -2968,6 +3242,7 @@
 		items.push({ label: 'Copy Text', icon: 'copy', onClick: () => copyText(msg.content) });
 		items.push({ label: 'Copy Message ID', icon: 'copy', onClick: () => copyText(String(msg.id)) });
 		items.push({ label: 'Copy User ID', icon: 'copy', onClick: () => copyText(String(msg.sender.id)) });
+		if (!own) items.push({ label: 'Report Message', icon: 'bell', onClick: () => openReportModal({ target: msg.sender, messageId: msg.id }) });
 
 		const menu = h('div', { class: 'context-menu' });
 		for (const item of items) {
@@ -4103,6 +4378,34 @@
 				srv.emojis = data.emojis || [];
 				srv.stickers = data.stickers || [];
 				if (activeServer()?.id === srv.id) renderMessages();
+			}
+			return;
+		}
+		if (data.type === 'report_new') {
+			state.openReports += 1;
+			if (canModeratePlatform()) toast('new report, meow', 'ok');
+			if (!state.active && state.friendsTab === 'reports') renderMain();
+			return;
+		}
+		if (data.type === 'platform_role') {
+			state.myPlatformRole = data.role || 'user';
+			toast('your platform role is now ' + (platformRoleLabel(state.myPlatformRole) || 'user'), 'ok');
+			renderApp();
+			return;
+		}
+		if (data.type === 'moderation') {
+			if (data.action === 'warn') {
+				toast(`warning from ${data.moderator}: ${data.reason || 'no reason given'}`, 'error');
+			} else if (data.action === 'lift') {
+				toast('your punishment was lifted :3', 'ok');
+			} else if (data.action === 'suspend' || data.action === 'ban') {
+				const when = data.permanent ? 'permanently' : 'until ' + new Date((data.until || 0) * 1000).toLocaleString();
+				const m = showModal({
+					title: data.action === 'ban' ? 'You are banned' : 'You are suspended',
+					subtitle: 'by ' + (data.moderator || 'a moderator'),
+					body: h('p', { class: 'modal-sub' }, when + (data.reason ? ' · ' + data.reason : '')),
+					actions: [{ label: 'ok', class: 'primary', onClick: () => { m.close(); location.reload(); } }]
+				});
 			}
 			return;
 		}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"sort"
@@ -135,6 +136,11 @@ func (h *Hub) broadcastAll(data []byte) {
 func (a *App) handleWS(w http.ResponseWriter, r *http.Request) {
 	u, err := a.currentUser(r)
 	if err != nil {
+		var restricted *restrictedError
+		if errors.As(err, &restricted) {
+			http.Error(w, restricted.Error(), http.StatusForbidden)
+			return
+		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}

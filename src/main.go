@@ -55,6 +55,7 @@ type App struct {
 	channelLimiter  *rateLimiter
 	loginLimiter    *rateLimiter
 	registerLimiter *rateLimiter
+	reportLimiter   *rateLimiter
 
 	voiceMu       sync.Mutex
 	voiceRooms    map[int64]*voiceRoom
@@ -93,11 +94,11 @@ func main() {
 	forgejoURL := strings.TrimRight(cfg.ForgejoURL, "/")
 
 	a := &App{
-		cfg:            cfg,
-		db:             db,
-		sessionKey:     sessionKey,
-		encKey:         encKey,
-		secureCookies:  strings.HasPrefix(publicURL, "https://"),
+		cfg:             cfg,
+		db:              db,
+		sessionKey:      sessionKey,
+		encKey:          encKey,
+		secureCookies:   strings.HasPrefix(publicURL, "https://"),
 		msgLimiter:      newRateLimiter(),
 		friendLimiter:   newRateLimiter(),
 		serverLimiter:   newRateLimiter(),
@@ -105,6 +106,7 @@ func main() {
 		channelLimiter:  newRateLimiter(),
 		loginLimiter:    newRateLimiter(),
 		registerLimiter: newRateLimiter(),
+		reportLimiter:   newRateLimiter(),
 		voiceRooms:      make(map[int64]*voiceRoom),
 		voiceUserRoom:   make(map[int64]int64),
 		upgrader: websocket.Upgrader{
@@ -180,6 +182,12 @@ func main() {
 	mux.HandleFunc("POST /api/servers/{serverID}/stickers", a.auth(a.handleUploadServerSticker))
 	mux.HandleFunc("DELETE /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleDeleteServerSticker))
 	mux.HandleFunc("GET /api/servers/{serverID}/stickers/{stickerID}", a.auth(a.handleServeServerSticker))
+	mux.HandleFunc("POST /api/reports", a.auth(a.handleCreateReport))
+	mux.HandleFunc("GET /api/reports", a.auth(a.handleListReports))
+	mux.HandleFunc("POST /api/reports/{reportID}/resolve", a.auth(a.handleResolveReport))
+	mux.HandleFunc("POST /api/users/{userID}/moderate", a.auth(a.handleModerateUser))
+	mux.HandleFunc("POST /api/users/{userID}/platform-role", a.auth(a.handleSetPlatformRole))
+	mux.HandleFunc("GET /api/users/{userID}/moderation", a.auth(a.handleModerationHistory))
 	mux.HandleFunc("GET /api/tenor/search", a.auth(a.handleTenorSearch))
 	mux.HandleFunc("GET /api/tenor/media", a.auth(a.handleTenorMedia))
 	mux.HandleFunc("POST /api/invites/{code}", a.auth(a.handleJoinInvite))

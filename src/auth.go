@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -166,6 +167,10 @@ func (a *App) handleLocalLogin(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
+	if restriction := a.restriction(r.Context(), uid); restriction != nil {
+		jsonErr(w, http.StatusForbidden, restriction.message())
+		return
+	}
 	a.setSessionCookie(w, uid)
 	u, err := a.userByID(r.Context(), uid)
 	if err != nil {
@@ -262,6 +267,10 @@ func (a *App) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not create local account", http.StatusInternalServerError)
 		return
 	}
+	if restriction := a.restriction(ctx, u.ID); restriction != nil {
+		http.Error(w, restriction.message(), http.StatusForbidden)
+		return
+	}
 
 	exp := time.Now().Add(sessionDuration).Unix()
 	http.SetCookie(w, &http.Cookie{
@@ -308,6 +317,9 @@ func (a *App) currentUser(r *http.Request) (*apiUser, error) {
 	if !ok {
 		return nil, fmt.Errorf("bad session")
 	}
+	if restriction := a.restriction(r.Context(), uid); restriction != nil {
+		return nil, &restrictedError{restriction: restriction}
+	}
 	return a.userByID(r.Context(), uid)
 }
 
@@ -319,6 +331,11 @@ func (a *App) auth(next authedHandler) http.HandlerFunc {
 		}
 		u, err := a.currentUser(r)
 		if err != nil {
+			var restricted *restrictedError
+			if errors.As(err, &restricted) {
+				jsonErr(w, http.StatusForbidden, restricted.Error())
+				return
+			}
 			jsonErr(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
